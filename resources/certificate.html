@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Completion Certificate | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    @media print { .navbar,.no-print,footer,#scrollTop,#darkToggle{display:none!important} body{background:#fff} }
+    #cert-card {
+      border:6px double var(--brand-primary); border-radius:16px;
+      padding:48px 40px; text-align:center; background:var(--bg-card);
+      max-width:680px; margin:0 auto;
+      box-shadow:0 8px 32px rgba(0,113,206,.18);
+    }
+    #cert-card h1 { font-size:2rem; color:var(--brand-dark); margin:16px 0 8px; }
+    #cert-card .cert-name { font-size:1.8rem; font-weight:800; color:var(--brand-primary);
+      border-bottom:2px solid var(--brand-accent); padding-bottom:8px; margin:16px 0; }
+    #cert-card p { color:var(--text-muted); font-size:.95rem; line-height:1.8; }
+    #cert-card .cert-date { font-size:.85rem; color:var(--text-muted); margin-top:24px; }
+    .prog-row td { font-size:.88rem; }
+    .prog-row.done td:first-child::before { content:"✅ "; }
+    .prog-row.pending td:first-child::before { content:"⬜ "; }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html">Certification</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="mock-exam.html">Mock Exam</a>
+    <a href="certificate.html" class="active">Certificate</a>
+  </div>
+</div></nav>
+
+<div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));color:#fff;padding:40px 24px;text-align:center">
+  <div style="font-size:2.8rem">🏆</div>
+  <h1 style="font-size:1.9rem;margin:8px 0 4px">Completion Certificate</h1>
+  <p style="opacity:.9;max-width:520px;margin:0 auto">Finish all 10 steps to unlock your certificate.</p>
+</div>
+
+<div class="container" style="padding:40px 24px">
+  <div id="cert-locked" style="display:none">
+    <div class="alert alert-warn" style="max-width:680px;margin:0 auto 28px">
+      <span class="alert-icon">⚠️</span>
+      <div><strong>Not all steps completed yet.</strong> Complete each step quiz with ≥ 70% to unlock your certificate.</div>
+    </div>
+    <div class="table-wrap" style="max-width:680px;margin:0 auto">
+      <table id="prog-table">
+        <thead><tr><th>Step</th><th>Topic</th><th>Score</th><th>Status</th></tr></thead>
+        <tbody id="prog-body"></tbody>
+      </table>
+    </div>
+    <div style="text-align:center;margin-top:28px">
+      <a href="../steps/step1.html" class="btn btn-primary no-print">Continue Learning →</a>
+    </div>
+  </div>
+
+  <div id="cert-unlocked" style="display:none">
+    <div id="cert-card">
+      <div style="font-size:3rem">🎓</div>
+      <p style="font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-muted);margin-bottom:4px">This certifies that</p>
+      <div class="cert-name" id="cert-name-display">Your Name</div>
+      <h1>has completed the</h1>
+      <p style="font-size:1.1rem;font-weight:700;color:var(--brand-dark);margin:8px 0">One Identity Manager — IDAM 1IM Learning Curriculum</p>
+      <p>All 10 steps covering Architecture, Installation, Data Model, Identity Lifecycle,<br/>
+         Synchronisation, Designer, Role Model, IT Shop, Attestation &amp; Troubleshooting.</p>
+      <div class="cert-date" id="cert-date"></div>
+      <div style="margin-top:28px;padding:16px;background:#f0f5ff;border-radius:8px">
+        <p style="font-size:.88rem;margin-bottom:8px"><strong>Ready for the real exam?</strong></p>
+        <a href="https://learning.oneidentity.com/certifications" target="_blank"
+           class="btn btn-primary btn-sm no-print">Register for OI-CPI ↗</a>
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:24px" class="no-print">
+      <div style="margin-bottom:16px">
+        <label style="font-size:.9rem;font-weight:600;margin-right:8px">Your name on the certificate:</label>
+        <input id="nameInput" type="text" placeholder="Enter your name"
+          style="padding:8px 14px;border:2px solid var(--border);border-radius:8px;font-size:.95rem;outline:none;"/>
+        <button onclick="setName()" class="btn btn-outline btn-sm" style="margin-left:8px">Update</button>
+      </div>
+      <button onclick="window.print()" class="btn btn-primary">🖨 Print Certificate</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+const steps = [
+  {id:'step1',title:'Architecture & Overview'},
+  {id:'step2',title:'Installation & Setup'},
+  {id:'step3',title:'Data Model & Schema'},
+  {id:'step4',title:'Identity Lifecycle (JML)'},
+  {id:'step5',title:'Synchronisation Editor'},
+  {id:'step6',title:'Designer & Scripting'},
+  {id:'step7',title:'Role Model'},
+  {id:'step8',title:'IT Shop'},
+  {id:'step9',title:'Attestation & Compliance'},
+  {id:'step10',title:'Troubleshooting & Cert Prep'}
+];
+
+function setName() {
+  const v = document.getElementById('nameInput').value.trim();
+  if (v) { document.getElementById('cert-name-display').textContent = v;
+    localStorage.setItem('idam_cert_name', v); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const data = JSON.parse(localStorage.getItem('idam_progress') || '{}');
+  const done = steps.filter(s => (data[s.id]||{}).value >= 70);
+  const allDone = done.length === steps.length;
+
+  if (allDone) {
+    document.getElementById('cert-unlocked').style.display = 'block';
+    const saved = localStorage.getItem('idam_cert_name');
+    if (saved) { document.getElementById('cert-name-display').textContent = saved;
+      document.getElementById('nameInput').value = saved; }
+    document.getElementById('cert-date').textContent =
+      'Completed on ' + new Date().toLocaleDateString('en-AU', {day:'numeric',month:'long',year:'numeric'});
+  } else {
+    document.getElementById('cert-locked').style.display = 'block';
+    const tbody = document.getElementById('prog-body');
+    tbody.innerHTML = steps.map((s,i) => {
+      const score = (data[s.id]||{}).value || 0;
+      const ok = score >= 70;
+      return `<tr class="prog-row ${ok?'done':'pending'}">
+        <td><a href="../steps/${s.id}.html">Step ${i+1}</a></td>
+        <td>${s.title}</td><td>${score}%</td>
+        <td>${ok?'<span class="tag tag-green">Done</span>':'<span class="tag tag-amber">Pending</span>'}</td>
+      </tr>`;
+    }).join('');
+  }
+});
+</script>
+</body>
+</html>

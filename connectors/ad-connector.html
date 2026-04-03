@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>AD Connector Deep-Dive | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+    <a href="ad-connector.html" class="active">AD Connector</a>
+  </div>
+</div></nav>
+
+<div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));color:#fff;padding:48px 24px;text-align:center">
+  <div style="font-size:2.5rem;margin-bottom:8px">🗂️</div>
+  <h1 style="font-size:2rem;margin-bottom:6px">Active Directory Connector</h1>
+  <p style="opacity:.9;max-width:580px;margin:0 auto">Deep-dive: setup, mapping, sync strategy, and troubleshooting.</p>
+</div>
+
+<div class="container" style="padding:40px 24px;max-width:860px">
+
+  <h2>1 — Connector Setup in Synchronisation Editor</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Connector type</td><td>Active Directory / LDAP</td></tr>
+      <tr><td>Base DN</td><td>OU=Users,DC=corp,DC=example,DC=com — must exactly match the target OU</td></tr>
+      <tr><td>Service account</td><td>Dedicated AD account with Read (and Write for provisioning) on the target OU</td></tr>
+      <tr><td>Schema classes</td><td>user, group — map to ADSAccount and ADSGroup in 1IM</td></tr>
+      <tr><td>Matching rule</td><td>SAMAccountName (1IM) ↔ sAMAccountName (AD) — unique per domain</td></tr>
+      <tr><td>Scope</td><td>Subtree to include all child OUs under the Base DN</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>2 — Delta Sync vs Full Sync</h2>
+  <div class="grid-2" style="margin-bottom:28px">
+    <div class="card">
+      <h3>Delta Sync</h3>
+      <p>Uses the AD <code>USNChanged</code> attribute — only objects modified since the last sync are processed. Fast; suitable for every 15–30 minutes.</p>
+    </div>
+    <div class="card">
+      <h3>Full Sync</h3>
+      <p>Compares every object in the target OU against 1IM. Catches orphaned or missed objects. Run weekly or after a bulk AD change — never hourly.</p>
+    </div>
+  </div>
+
+  <h2>3 — Common Troubleshooting</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Symptom</th><th>Likely Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>No objects imported</td><td>Base DN mismatch or service account lacks OU read rights</td><td>Verify DN in connector settings; grant Read on OU in AD</td></tr>
+      <tr><td>Delta sync misses changes</td><td>USNChanged not replicated or scope too narrow</td><td>Switch to Subtree scope; check DC replication health</td></tr>
+      <tr><td>Provisioning not writing to AD</td><td>Service account lacks Write permission</td><td>Grant Write (Create/Delete user objects) on the target OU</td></tr>
+      <tr><td>Sync run stuck in DBQueue</td><td>Job Server stopped or process step error</td><td>Check <code>SELECT * FROM JobQueueInfo WHERE State=2</code>; restart Job Server</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>4 — Useful Diagnostic Queries</h2>
+  <div class="code-block">
+<span class="cmt">-- View last 10 AD sync runs</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
+<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+
+<span class="cmt">-- Find AD accounts not linked to a Person</span>
+<span class="kw">SELECT</span> SAMAccountName, DistinguishedName
+<span class="kw">FROM</span> ADSAccount <span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL</span>;
+  </div>
+
+  <div style="text-align:center;margin-top:36px">
+    <a href="aad-connector.html" class="btn btn-primary">Azure AD Connector →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

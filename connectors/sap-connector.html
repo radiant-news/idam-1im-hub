@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>SAP Connector Deep-Dive | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+    <a href="sap-connector.html" class="active">SAP Connector</a>
+  </div>
+</div></nav>
+
+<div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));color:#fff;padding:48px 24px;text-align:center">
+  <div style="font-size:2.5rem;margin-bottom:8px">🔷</div>
+  <h1 style="font-size:2rem;margin-bottom:6px">SAP Connector</h1>
+  <p style="opacity:.9;max-width:580px;margin:0 auto">RFC setup, BAPI function modules, provisioning, and troubleshooting.</p>
+</div>
+
+<div class="container" style="padding:40px 24px;max-width:860px">
+
+  <h2>1 — Connector Setup (RFC)</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Connector type</td><td>SAP R/3 (RFC-based)</td></tr>
+      <tr><td>Application Server Host</td><td>SAP application server hostname or IP</td></tr>
+      <tr><td>System Number</td><td>SAP system number (e.g. <code>00</code>)</td></tr>
+      <tr><td>Client</td><td>SAP logon client (e.g. <code>100</code>)</td></tr>
+      <tr><td>RFC user account</td><td>Dedicated SAP dialog or communication user with roles S_RFC and S_USER_GRP</td></tr>
+      <tr><td>Object types</td><td>SAPUser (maps to SAP logon user), SAPRole / SAPProfile (entitlements)</td></tr>
+      <tr><td>Provisioning direction</td><td>Primarily 1IM → SAP; reconciliation reads users back from SAP</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>2 — Key SAP BAPI Function Modules</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>BAPI / FM</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>BAPI_USER_GETLIST</code></td><td>Retrieve list of all SAP users (used for reconciliation / full sync)</td></tr>
+      <tr><td><code>BAPI_USER_GET_DETAIL</code></td><td>Get full details of a single SAP user including roles and profiles</td></tr>
+      <tr><td><code>BAPI_USER_CREATE1</code></td><td>Create a new SAP user account (Joiner provisioning)</td></tr>
+      <tr><td><code>BAPI_USER_CHANGE</code></td><td>Update an existing SAP user (Mover / attribute change)</td></tr>
+      <tr><td><code>BAPI_USER_LOCK</code> / <code>BAPI_USER_UNLOCK</code></td><td>Disable / re-enable a SAP account (Leaver process)</td></tr>
+      <tr><td><code>SUSR_USER_CHANGE_PASSWORD_RFC</code></td><td>Set or reset a SAP user password via RFC</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>3 — SNC (Secure Network Communications)</h2>
+  <div class="alert alert-info" style="margin-bottom:28px">
+    <span class="alert-icon">🔒</span>
+    <div>SNC encrypts RFC connections between 1IM and SAP. To enable it: set <strong>SNC Name</strong> and <strong>SNC Quality of Protection</strong> in the connector settings, install the SAP Cryptographic Library on the Job Server host, and ensure the SAP system profile parameter <code>snc/enable=1</code> is active. Required for production environments in most compliance frameworks.</div>
+  </div>
+
+  <h2>4 — Common Issues</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>RFC connection refused</td><td>Wrong system number, host, or firewall blocking port 33<em>xx</em></td><td>Verify SAP system number; open port 3300+sysnum on firewall</td></tr>
+      <tr><td>Authorisation failure on sync</td><td>RFC user missing S_RFC or S_USER_GRP authorization objects</td><td>Assign role SAP_ALL (dev) or build a minimal auth role with required auth objects</td></tr>
+      <tr><td>Role assignment not reflected</td><td>SAP role buffer not refreshed after provisioning</td><td>Add BAPI_USER_ACTGROUPS_ASSIGN call; schedule SAP role buffer sync</td></tr>
+      <tr><td>SNC handshake fails</td><td>Mismatched SNC library or wrong SNC name format</td><td>Confirm <code>p:CN=...</code> SNC name matches SAP PSE; check Crypto Library path on Job Server</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>5 — Diagnostic SQL</h2>
+  <div class="code-block">
+<span class="cmt">-- Last 10 SAP sync runs</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
+<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">WHERE</span> DisplayName <span class="kw">LIKE</span> <span class="str">'%SAP%'</span>
+<span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+  </div>
+
+  <div style="text-align:center;margin-top:36px">
+    <a href="aad-connector.html" class="btn btn-outline" style="margin-right:12px">← Azure AD Connector</a>
+    <a href="../resources/resources.html" class="btn btn-primary">Back to Resources →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

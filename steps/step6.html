@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step6"/>
+  <title>Step 6 — Designer | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html" class="active">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 6 — Designer</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 06 — Designer &amp; Process Orchestration</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-amber">Intermediate</span>
+      <span class="tag tag-blue">~75 min</span>
+      <span class="tag tag-red">VB.Net Scripting</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#overview">Designer Overview</a></li>
+      <li><a href="#processes">Process Chains &amp; Steps</a></li>
+      <li><a href="#events">Event-Driven Automation</a></li>
+      <li><a href="#scripting">VB.Net Scripting</a></li>
+      <li><a href="#api">Key API Objects</a></li>
+      <li><a href="#quiz6">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 Overview -->
+    <h2 id="overview" style="margin:32px 0 12px;color:var(--brand-dark)">1. Designer Overview</h2>
+    <p>The <strong>Designer</strong> is the primary configuration IDE for 1IM. It is a Windows fat-client tool used to:</p>
+    <ul style="margin:10px 0 10px 24px;line-height:2">
+      <li>Create and edit <strong>process chains</strong> (automation workflows)</li>
+      <li>Write <strong>VB.Net scripts</strong> for business logic</li>
+      <li>Customise the <strong>schema</strong> — add columns, virtual columns, display names</li>
+      <li>Define <strong>mail templates</strong> for notifications</li>
+      <li>Configure <strong>forms</strong> and UI layouts</li>
+      <li>Manage <strong>permissions</strong> — program functions, role-based access</li>
+    </ul>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>All Designer changes are compiled into the database and deployed as a "custom configuration layer"
+      on top of the base 1IM config — this allows upgrades without overwriting customisations.</div>
+    </div>
+
+    <!-- 2 Processes -->
+    <h2 id="processes" style="margin:32px 0 12px;color:var(--brand-dark)">2. Process Chains &amp; Steps</h2>
+    <p>Automation in 1IM flows through <strong>Process Chains</strong> — ordered lists of <strong>Process Steps</strong>:</p>
+    <div class="code-block"><span class="cmt">-- Conceptual structure</span>
+
+  <span class="fn">Process Chain</span>: "Provision AD Account on Person Save"
+    │
+    ├── <span class="fn">Step 1</span>: Check if AD account already exists  (Condition)
+    ├── <span class="fn">Step 2</span>: Create ADSAccount record in 1IM DB    (DB operation)
+    ├── <span class="fn">Step 3</span>: Set password via Job Server             (Component call)
+    ├── <span class="fn">Step 4</span>: Add to default AD groups               (DB operation)
+    └── <span class="fn">Step 5</span>: Send welcome email                      (Mail component)</div>
+
+    <div class="table-wrap" style="margin-top:16px"><table>
+      <thead><tr><th>Step Type</th><th>What It Does</th></tr></thead>
+      <tbody>
+        <tr><td>ComponentCall</td><td>Calls a Job Server component (e.g., AD connector, SMTP mailer)</td></tr>
+        <tr><td>ScriptCall</td><td>Runs a VB.Net script defined in the Script Editor</td></tr>
+        <tr><td>ProcessCall</td><td>Spawns a child process chain</td></tr>
+        <tr><td>DBOperation</td><td>Direct database read/write on 1IM objects</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 3 Events -->
+    <h2 id="events" style="margin:32px 0 12px;color:var(--brand-dark)">3. Event-Driven Automation</h2>
+    <p>Process chains are triggered by <strong>events</strong> on database objects:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Event</th><th>Fires When</th><th>Common Use</th></tr></thead>
+      <tbody>
+        <tr><td><code>Insert</code></td><td>New row created in a table</td><td>New Person → provision accounts</td></tr>
+        <tr><td><code>Update</code></td><td>Row modified</td><td>Person.IsInActive changed → disable accounts</td></tr>
+        <tr><td><code>Delete</code></td><td>Row deleted</td><td>ADSAccount deleted → write deletion to AD</td></tr>
+        <tr><td><code>Assign</code></td><td>M:N assignment record created</td><td>Role assigned → provision entitlement</td></tr>
+        <tr><td><code>Unassign</code></td><td>M:N assignment record removed</td><td>Role removed → revoke entitlement</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 4 Scripting -->
+    <h2 id="scripting" style="margin:32px 0 12px;color:var(--brand-dark)">4. VB.Net Scripting</h2>
+    <p>Scripts are written in <strong>VB.Net</strong> (not C#) inside Designer's Script Editor. They run inside the Job Server process.</p>
+
+    <p style="font-weight:700;margin:16px 0 6px">Example 1 — Write to the log:</p>
+    <div class="code-block"><span class="kw">Sub</span> <span class="fn">LogExample</span>()
+    <span class="cmt">' Write a message to the 1IM Job Server log</span>
+    Conn.LogInfo(<span class="str">"Script started for person: "</span> &amp; Value(<span class="str">"CentralAccount"</span>))
+<span class="kw">End Sub</span></div>
+
+    <p style="font-weight:700;margin:16px 0 6px">Example 2 — Read a related object:</p>
+    <div class="code-block"><span class="kw">Function</span> <span class="fn">GetManagerEmail</span>() <span class="kw">As String</span>
+    <span class="cmt">' Get the manager's email from the current Person's manager FK</span>
+    <span class="kw">Dim</span> mgr <span class="kw">As</span> ISingleDbObject
+    mgr = Session.Source().GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_PersonHead"</span>))
+    <span class="kw">If Not</span> mgr <span class="kw">Is Nothing Then</span>
+        <span class="kw">Return</span> mgr.GetValue(<span class="str">"DefaultEmailAddress"</span>).ToString()
+    <span class="kw">End If</span>
+    <span class="kw">Return</span> <span class="str">""</span>
+<span class="kw">End Function</span></div>
+
+    <p style="font-weight:700;margin:16px 0 6px">Example 3 — Update a field via UnitOfWork:</p>
+    <div class="code-block"><span class="kw">Sub</span> <span class="fn">SetDisplayName</span>()
+    <span class="kw">Dim</span> uow <span class="kw">As</span> IUnitOfWork = Session.StartUnitOfWork()
+    <span class="kw">Dim</span> obj <span class="kw">As</span> ISingleDbObject
+    obj = uow.GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_Person"</span>))
+    obj.PutValue(<span class="str">"XUserText1"</span>, <span class="str">"Updated by script"</span>)
+    uow.Commit()
+<span class="kw">End Sub</span></div>
+
+    <!-- 5 API Objects -->
+    <h2 id="api" style="margin:32px 0 12px;color:var(--brand-dark)">5. Key API Objects</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Object</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>Conn</code></td><td>Direct DB connection — logging, queries, utilities</td></tr>
+        <tr><td><code>Session</code></td><td>Current runtime session — source, current user, config</td></tr>
+        <tr><td><code>Value(col)</code></td><td>Get value of a column on the current object being processed</td></tr>
+        <tr><td><code>ISingleDbObject</code></td><td>A single database row — read/write its columns</td></tr>
+        <tr><td><code>IUnitOfWork</code></td><td>Transactional wrapper — batch updates and commit atomically</td></tr>
+        <tr><td><code>IEntityCollection</code></td><td>Query result set — enumerate multiple rows</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz6" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <div id="quizStep6"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step5.html" class="btn btn-outline">← Step 5: Sync Editor</a>
+      <a href="step7.html" class="btn btn-primary" id="nextBtn6">Next: Step 7 — Role Model →</a>
+    </div>
+    <div class="break-timer" id="breakTimer6" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep6', [
+  { q: "What is the purpose of the Designer tool in 1IM?",
+    options: ["View and edit Person records","Configure AD sync projects","Create and modify process chains, scripts, and schema extensions","Manage IT Shop service items"],
+    answer: 2,
+    explanation: "Designer is the configuration IDE — used to build process chains, VB.Net scripts, mail templates, workflows, and schema extensions." },
+  { q: "After saving changes in Designer, what must you do before they take effect?",
+    options: ["Restart IIS","Compile and deploy the database","Restart the Job Server service","Refresh the Web Portal cache"],
+    answer: 1,
+    explanation: "Designer changes are saved to the database but must be compiled and deployed before the Job Server picks them up. Use Database → Compile in Designer." },
+  { q: "What scripting language is used for process step scripts in Designer?",
+    options: ["C#","JavaScript","Python","VB.Net"],
+    answer: 3,
+    explanation: "One Identity Manager uses VB.Net throughout Designer — in process steps, column calculations, conditions, and the script editor. C# is not used." },
+  { q: "Which API object writes a debug message to the Job Server log?",
+    options: ["Session.LogInfo()","Value.Debug()","Conn.LogInfo()","Logger.Write()"],
+    answer: 2,
+    explanation: "Conn.LogInfo(\"message\") writes to the Job Server log file, found at %ProgramData%\\One Identity\\One Identity Manager\\Log\\." },
+  { q: "What does Value(\"CentralAccount\") return in a process step script?",
+    options: ["The UID of the current object","The CentralAccount value of the object that triggered the process step","All Person records","The AD SAMAccountName from ADSAccount"],
+    answer: 1,
+    explanation: "Value(\"ColumnName\") reads the current value of a column on the object that triggered the process step — it is context-aware to that object instance." },
+  { q: "Which API call loads a single related object by type and UID?",
+    options: ["Session.Source().GetCollection()","Conn.GetSingle()","Session.Source().GetObject()","Value.GetRelated()"],
+    answer: 2,
+    explanation: "Session.Source().GetObject(\"TableName\", uidValue) returns a single ISingleDbObject for the given type and primary key." },
+  { q: "Why should IsNullOrEmpty() be called before using a foreign-key UID in GetObject()?",
+    options: ["To check network connectivity","To avoid a runtime exception when the FK column is null","To validate the GUID format","It is required by the 1IM API contract"],
+    answer: 1,
+    explanation: "Calling GetObject() with a null UID throws a runtime exception. IsNullOrEmpty() guards against this, preventing process step failures on records with optional FK columns." },
+  { q: "Which API provides a transactional wrapper to batch multiple database updates atomically?",
+    options: ["ISingleDbObject","IUnitOfWork","IEntityCollection","Conn"],
+    answer: 1,
+    explanation: "IUnitOfWork batches multiple object changes into a single commit transaction — reducing round-trips and ensuring all-or-nothing saves." }
+]);
+document.getElementById('nextBtn6').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step6',100);
+  IDAM.startBreak('breakTimer6', function(){ window.location.href='step7.html'; });
+});
+</script>
+</body>
+</html>

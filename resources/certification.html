@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>OI-CPI Certification | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html" class="active">Certification</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+
+<div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));
+            color:#fff;padding:56px 24px;text-align:center">
+  <div style="font-size:3rem;margin-bottom:12px">🏆</div>
+  <h1 style="font-size:2.2rem;margin-bottom:8px">OI-CPI Certification Guide</h1>
+  <p style="opacity:.9;max-width:580px;margin:0 auto">Everything you need to earn the
+     <strong>One Identity Certified Professional — Identity Manager</strong> credential.</p>
+</div>
+
+<div class="container" style="padding:48px 24px">
+  <div class="page-layout">
+
+    <!-- Sticky Sidebar -->
+    <aside class="sidebar">
+      <div class="card" style="text-align:center;border-top:4px solid var(--brand-accent)">
+        <div style="font-size:2.5rem">🏆</div>
+        <h3 style="margin:8px 0 4px">OI-CPI</h3>
+        <p style="font-size:.85rem;color:var(--text-muted)">One Identity Certified Professional<br/>— Identity Manager</p>
+        <hr style="margin:16px 0;border:none;border-top:1px solid var(--border)"/>
+        <div style="text-align:left;font-size:.88rem;line-height:2">
+          <div><strong>Exam:</strong> Proctored (Pearson VUE)</div>
+          <div><strong>Cost:</strong> ~$200 USD</div>
+          <div><strong>Pass:</strong> ~70%</div>
+          <div><strong>Duration:</strong> ~90 minutes</div>
+          <div><strong>Recert:</strong> Every 2 years</div>
+          <div><strong>Format:</strong> MCQ + Scenario</div>
+        </div>
+        <a href="https://learning.oneidentity.com/certifications" target="_blank"
+           class="btn btn-primary btn-sm" style="width:100%;margin-top:16px">Register ↗</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+
+      <!-- Exam Details -->
+      <h2 style="color:var(--brand-dark);margin-bottom:16px">Exam Details</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Field</th><th>Details</th></tr></thead>
+        <tbody>
+          <tr><td>Certification Code</td><td><strong>OI-CPI</strong></td></tr>
+          <tr><td>Full Name</td><td>One Identity Certified Professional – Identity Manager</td></tr>
+          <tr><td>Delivery</td><td>Pearson VUE — online proctored or test centre</td></tr>
+          <tr><td>Question Format</td><td>Multiple choice + scenario-based questions</td></tr>
+          <tr><td>Number of Questions</td><td>~60–80 questions</td></tr>
+          <tr><td>Time Limit</td><td>~90 minutes</td></tr>
+          <tr><td>Passing Score</td><td>~70% (verify current threshold on exam page)</td></tr>
+          <tr><td>Cost</td><td>~$200 USD</td></tr>
+          <tr><td>Recertification</td><td>Every 2 years</td></tr>
+          <tr><td>Prerequisites</td><td>None official — practical experience recommended</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- Exam Topics -->
+      <h2 style="color:var(--brand-dark);margin:32px 0 16px">Exam Topic Breakdown</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Domain</th><th>Est. Weight</th><th>Key Topics</th></tr></thead>
+        <tbody>
+          <tr><td>Architecture &amp; Installation</td><td><strong>~20%</strong></td>
+              <td>Components, DBQueue, Job Server, ports, install order</td></tr>
+          <tr><td>Data Model &amp; Schema</td><td><strong>~15%</strong></td>
+              <td>Person, ADSAccount, UNS tables, UID relationships</td></tr>
+          <tr><td>Identity Lifecycle (JML)</td><td><strong>~15%</strong></td>
+              <td>Joiner/Mover/Leaver, EntryDate/ExitDate, birthright access</td></tr>
+          <tr><td>Synchronization &amp; Connectors</td><td><strong>~15%</strong></td>
+              <td>Sync projects, mapping rules, delta vs full, provisioning</td></tr>
+          <tr><td>Designer &amp; Scripting</td><td><strong>~10%</strong></td>
+              <td>Process chains, events, VB.Net API objects</td></tr>
+          <tr><td>Role Model, IT Shop, Attestation</td><td><strong>~20%</strong></td>
+              <td>Business/Application Roles, IT Shop flow, attestation campaigns, SoD</td></tr>
+          <tr><td>Troubleshooting &amp; Ops</td><td><strong>~5%</strong></td>
+              <td>Log files, common errors, performance basics</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- Study Plan -->
+      <h2 style="color:var(--brand-dark);margin:32px 0 16px">Recommended Study Plan</h2>
+      <div class="step-track">
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Complete this curriculum (Steps 1–10)</h3>
+            <p>Work through all 10 steps here — covers every exam domain. ~9 hours total.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Build a hands-on lab</h3>
+            <p>Install a full 1IM stack (SQL + Job Server + App Server + Web Portal) using the 90-day trial.
+               Complete the lab exercises in <a href="../labs/labs.html">Labs</a>.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Complete the free Overview course</h3>
+            <p>Enroll at <a href="https://learning.oneidentity.com" target="_blank">learning.oneidentity.com</a>
+               and complete any free courses available — especially Overview and Architecture.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Review the exam blueprint</h3>
+            <p>Download the official exam blueprint from the Learning Center certification page.
+               Cross-reference with the topic table above and identify weak areas.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Practice with quiz questions</h3>
+            <p>Retake all 10 quizzes here until you score 100% on each. Focus on Architecture, Data Model,
+               and Attestation — highest-weight domains.</p></div>
+        </div>
+        <div class="step-item">
+          <div class="step-num"></div>
+          <div class="step-body"><h3>Schedule and sit the exam</h3>
+            <p>Register via Pearson VUE through the
+               <a href="https://learning.oneidentity.com/certifications" target="_blank">One Identity certifications page</a>.
+               Choose online proctored or a nearby test centre.</p></div>
+        </div>
+      </div>
+
+      <!-- Tips -->
+      <h2 style="color:var(--brand-dark);margin:32px 0 16px">Tips from the Community</h2>
+      <div class="grid-2" style="gap:16px">
+        <div class="alert alert-success">
+          <span class="alert-icon">✅</span>
+          <div><strong>Hands-on beats reading.</strong> Build the lab and configure real sync projects —
+          scenario questions test practical knowledge, not just definitions.</div>
+        </div>
+        <div class="alert alert-info">
+          <span class="alert-icon">💡</span>
+          <div><strong>Know the VB.Net API cold.</strong> Scripting questions are tricky — know
+          Session vs Conn vs Value vs UnitOfWork and when to use each.</div>
+        </div>
+        <div class="alert alert-warn">
+          <span class="alert-icon">⚠️</span>
+          <div><strong>SoD &amp; Attestation are heavily tested.</strong> Don't skip Step 9 — these
+          topics appear in scenario questions and carry high marks.</div>
+        </div>
+        <div class="alert alert-info">
+          <span class="alert-icon">🔗</span>
+          <div><strong>Join the community forum.</strong> Read past certification discussions at
+          <a href="https://community.oneidentity.com/forums/certifications" target="_blank">
+          community.oneidentity.com/forums/certifications</a> for exam tips.</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

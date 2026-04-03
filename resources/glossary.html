@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Glossary | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    .gloss-letter { font-size:1.6rem; font-weight:800; color:var(--brand-primary);
+      margin:32px 0 8px; border-bottom:2px solid var(--brand-primary); padding-bottom:4px; }
+    .gloss-entry { background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:14px 18px; margin-bottom:10px; }
+    .gloss-entry dt { font-weight:700; color:var(--brand-dark); font-size:.95rem; }
+    .gloss-entry dd { color:var(--text-muted); font-size:.88rem; margin:4px 0 0 0; line-height:1.6; }
+    .gloss-jump { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:32px; }
+    .gloss-jump a { background:var(--brand-primary); color:#fff; border-radius:6px;
+      padding:4px 10px; font-size:.82rem; font-weight:700; }
+    .gloss-jump a:hover { background:var(--brand-dark); text-decoration:none; }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html">Certification</a>
+    <a href="glossary.html" class="active">Glossary</a>
+    <a href="mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+
+<div style="background:var(--brand-primary);color:#fff;padding:40px 24px;text-align:center">
+  <h1 style="font-size:2rem;margin-bottom:6px">1IM Glossary</h1>
+  <p style="opacity:.9;max-width:560px;margin:0 auto">A–Z reference of every key term in One Identity Manager.</p>
+</div>
+
+<div class="container" style="padding:40px 24px">
+  <div style="text-align:center;margin-bottom:24px">
+    <button onclick="openFlashcards()" class="btn btn-primary">🃏 Flashcard Mode</button>
+  </div>
+  <div class="gloss-jump">
+    <a href="#A">A</a><a href="#B">B</a><a href="#C">C</a><a href="#D">D</a>
+    <a href="#E">E</a><a href="#F">F</a><a href="#G">G</a><a href="#H">H</a>
+    <a href="#I">I</a><a href="#J">J</a><a href="#L">L</a><a href="#M">M</a>
+    <a href="#O">O</a><a href="#P">P</a><a href="#R">R</a><a href="#S">S</a>
+    <a href="#T">T</a><a href="#U">U</a><a href="#V">V</a><a href="#W">W</a>
+  </div>
+
+  <div id="A" class="gloss-letter">A</div>
+  <dl>
+    <div class="gloss-entry"><dt>Account Definition</dt><dd>A rule set in 1IM that defines how and when an account should be created for an identity in a target system. Linked to org units so that persons inheriting the org unit automatically receive an account.</dd></div>
+    <div class="gloss-entry"><dt>ADSAccount</dt><dd>The 1IM database table that stores Active Directory user account objects synced from AD. Maps to an AD user via sAMAccountName and DistinguishedName.</dd></div>
+    <div class="gloss-entry"><dt>Application Role</dt><dd>An internal 1IM permission group that controls access to 1IM itself (e.g. "Role Manager", "IT Shop Admin"). Stored in the BaseTree table. Not to be confused with Business Roles.</dd></div>
+    <div class="gloss-entry"><dt>Attestation</dt><dd>The periodic process where human certifiers review and approve or deny existing access. Also called Access Certification or Access Review. Denied access is automatically revoked.</dd></div>
+  </dl>
+
+  <div id="B" class="gloss-letter">B</div>
+  <dl>
+    <div class="gloss-entry"><dt>BaseTree</dt><dd>The 1IM table that stores all role objects: Business Roles, Application Roles, IT Shop roles. Each row has a type discriminator (ObjectType).</dd></div>
+    <div class="gloss-entry"><dt>Birthright Access</dt><dd>Access automatically granted to an identity based on their attributes (e.g. department, job title) without requiring a manual request. Implemented via dynamic role membership conditions.</dd></div>
+    <div class="gloss-entry"><dt>Business Role</dt><dd>A role representing a real-world job function (e.g. "Finance Analyst") that groups entitlements. Persons are assigned Business Roles dynamically or statically; entitlements flow down to target systems.</dd></div>
+  </dl>
+
+  <div id="C" class="gloss-letter">C</div>
+  <dl>
+    <div class="gloss-entry"><dt>CentralAccount</dt><dd>A key column on the Person table — the primary username/login ID for an identity, used as the seed for account provisioning rules.</dd></div>
+    <div class="gloss-entry"><dt>Connector</dt><dd>A 1IM adapter that links the system to a target (AD, Azure AD, SAP, etc.). Connectors use Synchronization Projects to map and sync objects.</dd></div>
+  </dl>
+
+  <div id="D" class="gloss-letter">D</div>
+  <dl>
+    <div class="gloss-entry"><dt>DBQueue (JobQueueInfo)</dt><dd>The SQL Server table that drives all 1IM automation. Every change raises a queue entry; the Job Server polls this table and executes the corresponding process chains.</dd></div>
+    <div class="gloss-entry"><dt>Delta Sync</dt><dd>A synchronisation run that only processes objects changed since the last sync — faster than a full sync. Requires the target system to support change detection (e.g. USNChanged in AD).</dd></div>
+    <div class="gloss-entry"><dt>Designer</dt><dd>The 1IM configuration IDE used to create and modify process chains, scripts, workflows, mail templates, and schema extensions. Changes must be compiled and deployed to take effect.</dd></div>
+  </dl>
+
+  <div id="E" class="gloss-letter">E</div>
+  <dl>
+    <div class="gloss-entry"><dt>EntryDate / ExitDate</dt><dd>Date columns on the Person table that trigger Joiner and Leaver processes. When EntryDate = today the joiner process fires; when ExitDate = today the leaver process fires and disables/removes access.</dd></div>
+    <div class="gloss-entry"><dt>Event</dt><dd>A system signal in 1IM (Insert, Update, Delete, Assign, Unassign) that can trigger a process chain. Defined in Designer and bound to a specific database table.</dd></div>
+  </dl>
+
+  <div id="F" class="gloss-letter">F</div>
+  <dl>
+    <div class="gloss-entry"><dt>Full Sync</dt><dd>A synchronisation run that compares all objects in the target system against 1IM, regardless of when they last changed. Slower than delta sync; recommended weekly at most.</dd></div>
+  </dl>
+
+  <div id="G" class="gloss-letter">G</div>
+  <dl>
+    <div class="gloss-entry"><dt>Global Config (QBMConfig)</dt><dd>System-wide configuration table storing parameters like password policies, queue intervals, and feature flags. Accessible via Designer → Configuration → System parameters.</dd></div>
+  </dl>
+
+  <div id="I" class="gloss-letter">I</div>
+  <dl>
+    <div class="gloss-entry"><dt>IsInActive</dt><dd>A flag column (0 = active, 1 = inactive) on the Person table. Setting IsInActive=1 triggers account disablement across all connected target systems via the Leaver process.</dd></div>
+    <div class="gloss-entry"><dt>IT Shop</dt><dd>The self-service access request portal in 1IM. Users browse a shop of service items (entitlements), add them to a cart, and submit a request that flows through an approval workflow.</dd></div>
+  </dl>
+
+  <div id="J" class="gloss-letter">J</div>
+  <dl>
+    <div class="gloss-entry"><dt>Job Server</dt><dd>The Windows service that polls the DBQueue and executes process steps — connector calls, script execution, provisioning actions. Multiple Job Servers can run in parallel for scale.</dd></div>
+    <div class="gloss-entry"><dt>JML (Joiner / Mover / Leaver)</dt><dd>The three core identity lifecycle events: Joiner (new hire), Mover (role change / transfer), Leaver (termination). Each triggers a different process chain in 1IM.</dd></div>
+  </dl>
+
+  <div id="L" class="gloss-letter">L</div>
+  <dl>
+    <div class="gloss-entry"><dt>Leaver Process</dt><dd>The automated workflow that fires when a person's ExitDate is reached or IsInActive is set. Disables accounts, removes entitlements, and archives the identity record.</dd></div>
+  </dl>
+
+  <div id="M" class="gloss-letter">M</div>
+  <dl>
+    <div class="gloss-entry"><dt>Manager (1IM client tool)</dt><dd>The thick-client Windows application used by admins to view, create, and edit all 1IM objects — Persons, AD accounts, roles, org units. Think of it as the admin console.</dd></div>
+    <div class="gloss-entry"><dt>Mover Process</dt><dd>The workflow triggered when a Person changes department, job title, or manager. Recalculates birthright access, removes old entitlements, and grants new ones based on the updated attributes.</dd></div>
+  </dl>
+
+  <div id="O" class="gloss-letter">O</div>
+  <dl>
+    <div class="gloss-entry"><dt>OI-CPI</dt><dd>One Identity Certified Professional – Identity Manager. The official certification exam for 1IM, delivered via Pearson VUE (~$200, ~70% pass mark, ~90 minutes).</dd></div>
+    <div class="gloss-entry"><dt>ObjectType</dt><dd>A discriminator column in BaseTree and other polymorphic tables that identifies the subtype of a record (e.g. "OrgRole" for Business Roles, "ITShopOrg" for IT Shop nodes).</dd></div>
+  </dl>
+
+  <div id="P" class="gloss-letter">P</div>
+  <dl>
+    <div class="gloss-entry"><dt>Person</dt><dd>The central identity object in 1IM. Every employee, contractor, or service account owner is a Person record. All accounts and entitlements link back to a Person via UID_Person.</dd></div>
+    <div class="gloss-entry"><dt>Process Chain</dt><dd>A sequence of process steps in Designer that executes business logic in response to an event. Each step can call components, scripts, sub-processes, or DB operations.</dd></div>
+    <div class="gloss-entry"><dt>Provisioning</dt><dd>The act of creating, updating, or deleting an account or entitlement in a target system based on changes in 1IM. Triggered by DBQueue entries processed by the Job Server.</dd></div>
+  </dl>
+
+  <div id="R" class="gloss-letter">R</div>
+  <dl>
+    <div class="gloss-entry"><dt>Reconciliation</dt><dd>The sync direction where data from the target system is read into 1IM (target → 1IM). Opposite of provisioning. Used to detect accounts that exist in the target but not in 1IM.</dd></div>
+    <div class="gloss-entry"><dt>Risk Index</dt><dd>A calculated score (0–1) on each Person and entitlement reflecting the cumulative risk of held permissions. Used to prioritise attestation campaigns and flag high-risk identities.</dd></div>
+  </dl>
+
+  <div id="S" class="gloss-letter">S</div>
+  <dl>
+    <div class="gloss-entry"><dt>SAMAccountName</dt><dd>The pre-Windows 2000 logon name for an AD account (e.g. "jsmith"). Used as the primary matching key between ADSAccount in 1IM and the AD user object.</dd></div>
+    <div class="gloss-entry"><dt>SoD (Segregation of Duties)</dt><dd>A compliance control preventing one person from holding two conflicting permissions. 1IM can hard-block, soft-warn, or allow with approval when an SoD rule is violated.</dd></div>
+    <div class="gloss-entry"><dt>Synchronisation Editor</dt><dd>The 1IM GUI tool for creating and managing connector projects. Defines object matching rules, property mappings, and sync schedules between 1IM and target systems.</dd></div>
+  </dl>
+
+  <div id="T" class="gloss-letter">T</div>
+  <dl>
+    <div class="gloss-entry"><dt>Target System</dt><dd>Any external system that 1IM connects to — Active Directory, Azure AD, SAP, ServiceNow, etc. Each target system has its own connector and sync project.</dd></div>
+  </dl>
+
+  <div id="U" class="gloss-letter">U</div>
+  <dl>
+    <div class="gloss-entry"><dt>UID (Unique Identifier)</dt><dd>Every object in 1IM has a GUID primary key prefixed with "UID_" (e.g. UID_Person, UID_Department). Foreign keys use the same naming convention (e.g. UID_PersonHead on Person).</dd></div>
+    <div class="gloss-entry"><dt>UNS Tables (UNSRootB, UNSAccountB…)</dt><dd>Generic target system schema tables used when no specific connector schema exists. UNSRootB = target system root, UNSAccountB = generic account, UNSGroupB = generic group.</dd></div>
+  </dl>
+
+  <div id="V" class="gloss-letter">V</div>
+  <dl>
+    <div class="gloss-entry"><dt>VB.Net Scripting</dt><dd>The scripting language used inside Designer for business logic in process steps and conditions. Uses the 1IM API objects: Conn, Session, Value(), ISingleDbObject, IUnitOfWork.</dd></div>
+  </dl>
+
+  <div id="W" class="gloss-letter">W</div>
+  <dl>
+    <div class="gloss-entry"><dt>Web Portal</dt><dd>The Angular-based self-service web application for end users. Used for IT Shop requests, attestation reviews, profile edits, and delegations. Source code is open on GitHub (IdentityManager.Imx).</dd></div>
+  </dl>
+
+  <div style="text-align:center;margin-top:40px">
+    <a href="resources.html" class="btn btn-outline" style="margin-right:12px">← Resources</a>
+    <a href="cheatsheet.html" class="btn btn-primary">Cheat Sheet →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<style>
+#fcOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;flex-direction:column}
+#fcOverlay.open{display:flex}
+#fcCard{width:min(520px,90vw);min-height:220px;background:var(--bg-card);border-radius:16px;padding:40px 32px;text-align:center;cursor:pointer;position:relative;box-shadow:0 8px 40px rgba(0,0,0,.4)}
+#fcTerm{font-size:1.6rem;font-weight:800;color:var(--brand-primary);margin-bottom:8px}
+#fcDef{font-size:.95rem;color:var(--text-muted);line-height:1.7;display:none}
+#fcHint{font-size:.78rem;color:var(--text-muted);margin-top:16px}
+#fcNav{display:flex;gap:12px;margin-top:20px;align-items:center}
+#fcCounter{font-size:.85rem;color:#fff;min-width:60px;text-align:center}
+</style>
+<div id="fcOverlay" onclick="fcBgClose(event)">
+  <div id="fcCard" onclick="fcFlip()">
+    <div id="fcTerm"></div>
+    <div id="fcDef"></div>
+    <div id="fcHint">Click to reveal definition</div>
+  </div>
+  <div id="fcNav">
+    <button onclick="fcMove(-1)" class="btn btn-outline" style="color:#fff;border-color:#fff">← Prev</button>
+    <span id="fcCounter">1 / 20</span>
+    <button onclick="fcMove(1)" class="btn btn-outline" style="color:#fff;border-color:#fff">Next →</button>
+    <button onclick="closeFlashcards()" class="btn btn-secondary" style="margin-left:12px">✕ Close</button>
+  </div>
+</div>
+<script>
+var fcCards=[
+  {t:'DBQueue (JobQueueInfo)',d:'The SQL table driving all 1IM automation. Every object change raises a queue entry; the Job Server polls and executes each entry as a process step.'},
+  {t:'Job Server',d:'The Windows service that polls the DBQueue and executes process steps — provisioning, notifications, sync, and scripting actions.'},
+  {t:'Person',d:'The central identity object. Every employee, contractor, or service account owner is a Person record. All accounts link back via UID_Person.'},
+  {t:'CentralAccount',d:'The primary username/login column on the Person table. Used as the seed value for account provisioning rules in target systems.'},
+  {t:'BaseTree',d:'The polymorphic table storing all role objects: Business Roles, Application Roles, IT Shop nodes. ObjectType discriminates the subtype.'},
+  {t:'Business Role',d:'A role representing a real-world job function (e.g. Finance Analyst). Groups target entitlements; membership can be dynamic or static.'},
+  {t:'Application Role',d:'Controls access to 1IM itself — what a user can see and do in Manager or the Web Portal. Not to be confused with Business Roles.'},
+  {t:'Account Definition',d:'A rule set defining when/how an account is created in a target system. Linked to org units so inheriting persons automatically receive an account.'},
+  {t:'JML',d:'Joiner / Mover / Leaver — the three core identity lifecycle events. Each triggers a different process chain in 1IM.'},
+  {t:'EntryDate / ExitDate',d:'Person date columns. EntryDate = today fires the Joiner process; ExitDate = today fires the Leaver process and disables accounts.'},
+  {t:'Birthright Access',d:'Access automatically granted based on identity attributes (department, job title) without a manual request. Implemented via dynamic role membership conditions.'},
+  {t:'PersonWantsOrg (PWO)',d:'The IT Shop request table. Each row = one access request, tracking requester, requested role, approval state, and fulfillment status.'},
+  {t:'Attestation',d:'Periodic human review of existing access. Certifiers approve or deny each case. Denied access is automatically revoked via a process chain.'},
+  {t:'SoD',d:'Segregation of Duties — a compliance rule preventing one person from holding two conflicting permissions. Can be Hard Block, Soft Warn, or Allow with Approval.'},
+  {t:'Synchronisation Editor',d:'The GUI tool for creating and managing connector projects — object mappings, matching rules, property mappings, and sync schedules.'},
+  {t:'Delta Sync',d:'Sync run processing only objects changed since the last run. Uses USNChanged in AD. Fast; suitable for every 15-30 minutes.'},
+  {t:'Designer',d:'The 1IM configuration IDE for process chains, VB.Net scripts, mail templates, schema extensions. Changes must be compiled and deployed.'},
+  {t:'UID_PersonHead',d:'Self-referential FK on the Person table pointing to the direct manager. Used in approval workflows and IT Shop escalation chains.'},
+  {t:'Risk Index',d:'A 0–1 score on each Person reflecting cumulative risk of held permissions. Used to prioritise attestation campaigns.'},
+  {t:'OI-CPI',d:'One Identity Certified Professional – Identity Manager. The official certification exam: ~60q, 90 min, 70% pass mark, delivered via Pearson VUE.'}
+];
+var fcIdx=0, fcFlipped=false;
+function openFlashcards(){fcIdx=0;fcFlipped=false;fcRender();document.getElementById('fcOverlay').classList.add('open');}
+function closeFlashcards(){document.getElementById('fcOverlay').classList.remove('open');}
+function fcBgClose(e){if(e.target.id==='fcOverlay')closeFlashcards();}
+function fcRender(){
+  var c=fcCards[fcIdx]; fcFlipped=false;
+  document.getElementById('fcTerm').textContent=c.t;
+  document.getElementById('fcDef').style.display='none';
+  document.getElementById('fcDef').textContent=c.d;
+  document.getElementById('fcHint').style.display='block';
+  document.getElementById('fcCounter').textContent=(fcIdx+1)+' / '+fcCards.length;
+}
+function fcFlip(){
+  fcFlipped=!fcFlipped;
+  document.getElementById('fcDef').style.display=fcFlipped?'block':'none';
+  document.getElementById('fcHint').textContent=fcFlipped?'Click to hide':'Click to reveal definition';
+}
+function fcMove(dir){fcIdx=(fcIdx+dir+fcCards.length)%fcCards.length;fcRender();}
+</script>
+</body>
+</html>

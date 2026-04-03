@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step5"/>
+  <title>Step 5 — Sync Editor | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html" class="active">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 5 — Synchronization Editor</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 05 — Synchronization Editor</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-amber">Intermediate</span>
+      <span class="tag tag-blue">~70 min</span>
+      <span class="tag tag-green">Connectors &amp; Mapping</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#what">What is a Sync Project?</a></li>
+      <li><a href="#connectors">Connector Types</a></li>
+      <li><a href="#mapping">Mapping Rules</a></li>
+      <li><a href="#workflows">Sync Workflows</a></li>
+      <li><a href="#provvsrecon">Provisioning vs Reconciliation</a></li>
+      <li><a href="#quiz5">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 What -->
+    <h2 id="what" style="margin:32px 0 12px;color:var(--brand-dark)">1. What is a Sync Project?</h2>
+    <p>A <strong>Synchronization Project</strong> is the configuration artefact that defines how 1IM
+       communicates with a target system. It contains:</p>
+    <ul style="margin:12px 0 12px 24px;line-height:2">
+      <li>Connector settings (host, credentials, SSL)</li>
+      <li>Schema mapping between target objects and 1IM database tables</li>
+      <li>Synchronisation workflows (full / delta)</li>
+      <li>Provisioning rules (what 1IM can write to the target)</li>
+      <li>Start-up configurations (scheduled or on-demand triggers)</li>
+    </ul>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>Sync Projects are stored in the 1IM database and edited using the
+      <strong>Synchronization Editor</strong> fat-client tool. Each target system gets its own project.</div>
+    </div>
+
+    <!-- 2 Connectors -->
+    <h2 id="connectors" style="margin:32px 0 12px;color:var(--brand-dark)">2. Connector Types</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Connector</th><th>Protocol</th><th>Key Config</th></tr></thead>
+      <tbody>
+        <tr><td>Active Directory</td><td>LDAP / LDAPS</td><td>Domain, Base DN, service account, SSL cert</td></tr>
+        <tr><td>Azure AD / Entra ID</td><td>MS Graph API</td><td>Tenant ID, App registration, client secret</td></tr>
+        <tr><td>SAP R/3 / S4HANA</td><td>RFC / BAPI</td><td>SAP host, system number, client, RFC user</td></tr>
+        <tr><td>ServiceNow</td><td>REST API</td><td>Instance URL, API user, OAuth token</td></tr>
+        <tr><td>Generic Database</td><td>ODBC / OLE DB</td><td>DSN or connection string, schema mapping</td></tr>
+        <tr><td>PowerShell</td><td>PowerShell scripts</td><td>Script paths, variable mappings</td></tr>
+        <tr><td>SCIM 2.0</td><td>REST/SCIM</td><td>SCIM base URL, bearer token, schema auto-discovery</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 3 Mapping -->
+    <h2 id="mapping" style="margin:32px 0 12px;color:var(--brand-dark)">3. Mapping Rules</h2>
+    <p>Mapping has two levels:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Level</th><th>Purpose</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Object Matching</strong></td>
+          <td>Identifies which target object = which 1IM object</td>
+          <td>AD <code>sAMAccountName</code> matches <code>ADSAccount.SAMAccountName</code></td>
+        </tr>
+        <tr>
+          <td><strong>Property Mapping</strong></td>
+          <td>Maps individual attributes between target and 1IM schema</td>
+          <td>AD <code>givenName</code> → <code>Person.FirstName</code></td>
+        </tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- Property mapping with a VB.Net script transform</span>
+
+<span class="cmt">-- Target: AD "displayName"  →  1IM: Person display name</span>
+<span class="kw">Direction</span>: Target to 1IM (read from AD, write to DB)
+
+<span class="cmt">-- Optional transformation script (VB.Net)</span>
+<span class="kw">Function</span> <span class="fn">Mapping</span>(value <span class="kw">As</span> <span class="fn">String</span>) <span class="kw">As</span> <span class="fn">String</span>
+    <span class="kw">Return</span> value.Trim().ToUpper()
+<span class="kw">End Function</span></div>
+
+    <!-- 4 Workflows -->
+    <h2 id="workflows" style="margin:32px 0 12px;color:var(--brand-dark)">4. Sync Workflows</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Workflow Type</th><th>What It Does</th><th>When to Use</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Full Sync</strong></td>
+          <td>Reads ALL objects from the target; compares everything with 1IM DB</td>
+          <td>Initial load, weekly reconciliation, after config changes</td>
+        </tr>
+        <tr>
+          <td><strong>Delta Sync</strong></td>
+          <td>Reads only objects changed since the last sync (USN / watermark)</td>
+          <td>Frequent runs (every 15–30 min) to catch near-real-time changes</td>
+        </tr>
+        <tr>
+          <td><strong>Provisioning</strong></td>
+          <td>Pushes pending changes from 1IM out to the target system</td>
+          <td>Triggered by 1IM process chain after account creation/change</td>
+        </tr>
+      </tbody>
+    </table></div>
+
+    <!-- 5 Prov vs Recon -->
+    <h2 id="provvsrecon" style="margin:32px 0 12px;color:var(--brand-dark)">5. Provisioning vs Reconciliation</h2>
+    <div class="grid-2" style="gap:16px;margin-top:12px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Provisioning (1IM → Target)</h3>
+        <p>1IM is the <em>authoritative source</em>. Changes in 1IM are written out to the target.
+           Example: create AD account when a new Person record is created in 1IM.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>Reconciliation (Target → 1IM)</h3>
+        <p>The target is the <em>authoritative source</em>. Changes in the target are read back into 1IM.
+           Example: HR system is authoritative for names — sync reads updates into Person table.</p>
+      </div>
+    </div>
+    <div class="alert alert-warn" style="margin-top:16px">
+      <span class="alert-icon">⚠️</span>
+      <div>Configure <strong>direction carefully</strong>. Bidirectional sync (read AND write on same attribute)
+      can create update loops. Use <em>conflict resolution rules</em> and test in a non-prod environment first.</div>
+    </div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz5" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <div id="quizStep5"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step4.html" class="btn btn-outline">← Step 4: Identity Lifecycle</a>
+      <a href="step6.html" class="btn btn-primary" id="nextBtn5">Next: Step 6 — Designer →</a>
+    </div>
+    <div class="break-timer" id="breakTimer5" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep5', [
+  { q: "What tool in 1IM is used to create and manage connector sync projects?",
+    options: ["Designer","Manager","Synchronisation Editor","Web Portal"],
+    answer: 2,
+    explanation: "The Synchronisation Editor is the dedicated GUI for building connector projects — defining object mappings, matching rules, property mappings, and sync schedules." },
+  { q: "Which sync workflow type only processes objects that changed since the last run?",
+    options: ["Full Sync","Delta Sync","Provisioning Sync","Schema Sync"],
+    answer: 1,
+    explanation: "Delta Sync reads only changed objects (using USNChanged in AD or a watermark). Run it every 15–30 minutes for near-real-time updates." },
+  { q: "Which AD attribute does delta sync use to detect changed objects?",
+    options: ["objectGUID","sAMAccountName","USNChanged","pwdLastSet"],
+    answer: 2,
+    explanation: "USNChanged is an AD attribute incremented on every change. 1IM stores the last seen USN and requests only objects with a higher value on the next delta run." },
+  { q: "What does 'Object Matching' configure in a sync project?",
+    options: ["Which Job Server runs the sync","The schedule for full vs delta sync","How target objects are correlated to 1IM records","The SSL certificate for the connector"],
+    answer: 2,
+    explanation: "Object matching defines the key used to correlate a target system object (e.g. AD account) with the corresponding 1IM record — typically SAMAccountName or employee ID." },
+  { q: "In 1IM synchronisation terminology, 'Provisioning' means:",
+    options: ["Reading data FROM the target INTO 1IM","Writing changes FROM 1IM OUT to the target system","Scheduling a sync workflow automatically","Comparing target schema with 1IM schema"],
+    answer: 1,
+    explanation: "Provisioning = 1IM is the authority and pushes changes outward to the target (e.g., creating an AD account). Reconciliation is the reverse — reading from target into 1IM." },
+  { q: "Where can you view the history and statistics of past synchronisation runs?",
+    options: ["Designer Output window","Manager → Target Systems → Synchronisation History","Web Portal → Admin → Logs","JobQueueInfo WHERE TaskName='Sync'"],
+    answer: 1,
+    explanation: "Manager's Synchronisation History view shows each run's start/end time, counts inserted/updated/deleted, and any errors per sync project." },
+  { q: "Which table records outcome statistics for each sync run?",
+    options: ["JobQueueInfo","DPRProjectionHistory","BaseTree","AccProduct"],
+    answer: 1,
+    explanation: "DPRProjectionHistory logs each sync run result — query it to monitor trends or confirm a full sync completed cleanly." },
+  { q: "What happens if the Base DN in the AD connector does not match the target OU?",
+    options: ["The sync skips changed objects only","No objects are imported and the sync log shows an LDAP error","All users are deleted from 1IM","The Job Server crashes"],
+    answer: 1,
+    explanation: "A wrong Base DN means the LDAP search returns no results. The sync completes with 0 objects and the sync log will show an LDAP scope or DN error." }
+]);
+document.getElementById('nextBtn5').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step5',100);
+  IDAM.startBreak('breakTimer5', function(){ window.location.href='step6.html'; });
+});
+</script>
+</body>
+</html>

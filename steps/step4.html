@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step4"/>
+  <title>Step 4 — Identity Lifecycle | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html" class="active">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 4 — Identity Lifecycle</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 04 — Identity Lifecycle Management</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-amber">Intermediate</span>
+      <span class="tag tag-blue">~55 min</span>
+      <span class="tag tag-purple">JML Processes</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#jml">Joiner / Mover / Leaver Overview</a></li>
+      <li><a href="#triggers">Date-Based Triggers</a></li>
+      <li><a href="#birthright">Birthright Access</a></li>
+      <li><a href="#org">Org Hierarchy &amp; Managers</a></li>
+      <li><a href="#rules">Account Enable / Disable Rules</a></li>
+      <li><a href="#quiz4">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 JML -->
+    <h2 id="jml" style="margin:32px 0 12px;color:var(--brand-dark)">1. Joiner / Mover / Leaver Overview</h2>
+    <p>1IM automates the full employee lifecycle through <strong>JML processes</strong> — triggered by changes to the <code>Person</code> record (typically fed from an HR system via sync):</p>
+    <div class="code-block"><span class="cmt">-- JML process flow</span>
+
+  <span class="fn">JOINER</span>  →  New Person record created (EntryDate reached)
+               → Accounts provisioned in AD, AAD, SAP etc.
+               → Birthright roles assigned
+               → Welcome email sent
+
+  <span class="fn">MOVER</span>   →  Department / CostCenter / Manager changed
+               → Access rights adjusted to new role
+               → Removed entitlements from old position
+
+  <span class="fn">LEAVER</span>  →  ExitDate reached OR IsInActive = 1
+               → Accounts disabled (Day 0)
+               → Accounts deleted after retention period
+               → Licences reclaimed</div>
+
+    <!-- 2 Triggers -->
+    <h2 id="triggers" style="margin:32px 0 12px;color:var(--brand-dark)">2. Date-Based Triggers</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Field</th><th>Event Triggered</th><th>Typical Action</th></tr></thead>
+      <tbody>
+        <tr><td><code>EntryDate</code></td><td>Joiner — account creation</td><td>Provision all birthright accounts &amp; roles</td></tr>
+        <tr><td><code>ExitDate</code></td><td>Leaver — start offboarding</td><td>Disable accounts, revoke entitlements</td></tr>
+        <tr><td><code>ExitDate + 30 days</code></td><td>Leaver — account deletion</td><td>Delete AD account, reclaim mailbox licence</td></tr>
+        <tr><td><code>UID_Department change</code></td><td>Mover — re-evaluate access</td><td>Add new dept roles, remove old dept roles</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>1IM uses <strong>scheduled tasks</strong> (running via Job Server) to evaluate date-based triggers daily.
+      The "Evaluation of IT Shop orders" and "Recalculate role memberships" tasks are critical to JML automation.</div>
+    </div>
+
+    <!-- 3 Birthright -->
+    <h2 id="birthright" style="margin:32px 0 12px;color:var(--brand-dark)">3. Birthright Access</h2>
+    <p><strong>Birthright access</strong> = the access every employee automatically receives based solely on their
+       job function / org unit — without needing to request it.</p>
+    <div class="alert alert-success">
+      <span class="alert-icon">✅</span>
+      <div>In 1IM, birthright access is implemented through <strong>dynamic role membership rules</strong>
+      on Business Roles or Application Roles. Example: "All members of Department = Finance get the
+      FinanceApp AD group."</div>
+    </div>
+    <div class="code-block"><span class="cmt">-- Example membership condition (SQL-style WHERE clause in Designer)</span>
+<span class="kw">WHERE</span> UID_Department = <span class="str">'&lt;Finance Dept GUID&gt;'</span>
+  <span class="kw">AND</span> IsInActive = <span class="fn">0</span>
+  <span class="kw">AND</span> IsExternal = <span class="fn">0</span>
+
+<span class="cmt">-- 1IM evaluates this nightly and auto-assigns/removes role membership</span></div>
+
+    <!-- 4 Org -->
+    <h2 id="org" style="margin:32px 0 12px;color:var(--brand-dark)">4. Org Hierarchy &amp; Managers</h2>
+    <p>Three org objects shape a person's access and approvals:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Object</th><th>Table</th><th>Used For</th></tr></thead>
+      <tbody>
+        <tr><td>Department</td><td><code>Department</code></td><td>Primary org unit — drives birthright roles &amp; approvals</td></tr>
+        <tr><td>Cost Centre</td><td><code>ProfitCenter</code></td><td>Financial org — used in some approval workflows</td></tr>
+        <tr><td>Location</td><td><code>Locality</code></td><td>Physical site — country-specific access rules</td></tr>
+      </tbody>
+    </table></div>
+    <p style="margin-top:12px">The <code>UID_PersonHead</code> field on <code>Person</code> stores the
+       <strong>direct manager</strong>. This FK is used in approval workflows — e.g., "manager of requestor must approve."</p>
+
+    <!-- 5 Rules -->
+    <h2 id="rules" style="margin:32px 0 12px;color:var(--brand-dark)">5. Account Enable / Disable Rules</h2>
+    <p>Account states in target systems are controlled by <strong>account definition rules</strong> configured per connector:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Person State</th><th>ADSAccount Action</th><th>Controlled By</th></tr></thead>
+      <tbody>
+        <tr><td>Active (IsInActive=0)</td><td>Account enabled, password set</td><td>Account definition → Enabled condition</td></tr>
+        <tr><td>Inactive (IsInActive=1)</td><td>Account disabled (IsDisabled=1)</td><td>Account definition → Disabled condition</td></tr>
+        <tr><td>ExitDate passed</td><td>Account moved to disabled OU</td><td>Process script on leaver event</td></tr>
+        <tr><td>Retention period expired</td><td>Account deleted from AD</td><td>Scheduled task + process chain</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div><strong>Never delete accounts immediately on ExitDate.</strong> Best practice is disable on Day 0,
+      delete after 30–90 days (configurable) to allow for re-hire or audit requirements.</div>
+    </div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz4" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <div id="quizStep4"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step3.html" class="btn btn-outline">← Step 3: Data Model</a>
+      <a href="step5.html" class="btn btn-primary" id="nextBtn4">Next: Step 5 — Sync Editor →</a>
+    </div>
+    <div class="break-timer" id="breakTimer4" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep4', [
+  { q: "What does JML stand for in identity lifecycle management?",
+    options: ["Job, Manager, Leaver","Joiner, Mover, Leaver","Join, Merge, Leave","Junior, Mid, Lead"],
+    answer: 1,
+    explanation: "JML covers the three core lifecycle events: a new hire (Joiner), a role/department change (Mover), and a termination (Leaver). Each triggers a different process chain." },
+  { q: "Which event fires the Joiner process chain in 1IM?",
+    options: ["Person.IsInActive set to 1","Person.EntryDate equals today","ADSAccount created in AD","IT Shop request approved"],
+    answer: 1,
+    explanation: "When EntryDate on the Person record equals the current date, 1IM fires the Joiner process chain to provision accounts and assign birthright access." },
+  { q: "What is the primary outcome of the Leaver process?",
+    options: ["Creates accounts in all target systems","Disables accounts and removes entitlements","Moves the person to a new department","Runs a full reconciliation sync"],
+    answer: 1,
+    explanation: "The Leaver process disables or deletes target-system accounts and strips entitlements, triggered when ExitDate is reached or IsInActive is set to 1." },
+  { q: "In the JML model, which event fires when an employee's Department changes?",
+    options: ["Joiner","Mover","Leaver","Termination"],
+    answer: 1,
+    explanation: "A Mover event fires when key org attributes change (Department, CostCenter, Location, Manager). 1IM re-evaluates role memberships and adjusts entitlements for the new position." },
+  { q: "What is 'birthright access' in One Identity Manager?",
+    options: ["Access that must be requested via IT Shop","Admin access granted at installation","Access automatically assigned based on job function/org unit without a request","Access inherited from a parent department"],
+    answer: 2,
+    explanation: "Birthright access is entitlements automatically granted when a person joins, based on their role/department — implemented via dynamic membership rules on Business or Application Roles." },
+  { q: "What is an Account Definition in 1IM?",
+    options: ["A VB.Net script that builds SAMAccountName","A rule set defining when/how an account is created in a target system","A SQL view joining Person and ADSAccount","An attestation policy for AD accounts"],
+    answer: 1,
+    explanation: "Account Definitions are assigned to org units so that persons inheriting that org unit automatically receive an account in the target system per the defined rules." },
+  { q: "Which Person field stores the direct manager relationship in 1IM?",
+    options: ["UID_Manager","UID_PersonHead","ManagerID","UID_Department"],
+    answer: 1,
+    explanation: "UID_PersonHead is a self-referential FK on the Person table that points to the person's direct manager — used in approval workflows and org chart visualisations." },
+  { q: "Best practice for account handling on a leaver's ExitDate is:",
+    options: ["Immediately delete all accounts","Disable accounts on Day 0, delete after retention period (30–90 days)","Archive accounts to a separate database","Keep accounts active for 6 months before review"],
+    answer: 1,
+    explanation: "Immediately deleting accounts on ExitDate prevents audit trails and blocks re-hire scenarios. Best practice is: disable on Day 0, delete after a configurable retention period (typically 30–90 days)." }
+]);
+document.getElementById('nextBtn4').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step4',100);
+  IDAM.startBreak('breakTimer4', function(){ window.location.href='step5.html'; });
+});
+</script>
+</body>
+</html>

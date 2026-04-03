@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step9"/>
+  <title>Step 9 — Attestation | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html" class="active">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 9 — Attestation</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 09 — Attestation &amp; Compliance</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-red">Advanced</span>
+      <span class="tag tag-blue">~70 min</span>
+      <span class="tag tag-purple">SOX / ISO 27001</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#what">What is Attestation?</a></li>
+      <li><a href="#policy">Attestation Policy Types</a></li>
+      <li><a href="#lifecycle">Campaign Lifecycle</a></li>
+      <li><a href="#sod">Segregation of Duties (SoD)</a></li>
+      <li><a href="#risk">Risk Scoring</a></li>
+      <li><a href="#quiz9">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 What -->
+    <h2 id="what" style="margin:32px 0 12px;color:var(--brand-dark)">1. What is Attestation?</h2>
+    <p><strong>Attestation</strong> (also called Access Certification or Access Review) is the periodic process
+       where humans <strong>certify that existing access is still appropriate</strong>. It answers: "Does this
+       person still need this access?"</p>
+    <div class="grid-2" style="gap:16px;margin-top:12px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Why it matters</h3>
+        <ul style="margin-left:18px;line-height:1.9;font-size:.9rem">
+          <li>SOX compliance requires periodic user access reviews</li>
+          <li>ISO 27001 mandates regular access certification</li>
+          <li>Detects access left behind after movers/leavers</li>
+          <li>Provides audit evidence for regulators</li>
+        </ul>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>Possible outcomes</h3>
+        <ul style="margin-left:18px;line-height:1.9;font-size:.9rem">
+          <li><strong>Approve</strong> — access is certified as appropriate</li>
+          <li><strong>Deny</strong> — access is revoked automatically</li>
+          <li><strong>Abstain</strong> — escalated to a secondary certifier</li>
+          <li><strong>No response</strong> — escalation or auto-deny after deadline</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 2 Policy Types -->
+    <h2 id="policy" style="margin:32px 0 12px;color:var(--brand-dark)">2. Attestation Policy Types</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Policy Type</th><th>Certifier</th><th>Reviews</th></tr></thead>
+      <tbody>
+        <tr><td>User Access — Manager</td><td>Direct manager of each user</td><td>All entitlements held by their direct reports</td></tr>
+        <tr><td>Role Membership</td><td>Business Role owner</td><td>All members of a specific Business Role</td></tr>
+        <tr><td>System Entitlement</td><td>Target system administrator</td><td>All accounts/groups in a target system (e.g. all AD admins)</td></tr>
+        <tr><td>Object-Based</td><td>Configurable</td><td>Custom scope — e.g. all privileged accounts in SAP</td></tr>
+        <tr><td>SoD Violation</td><td>Risk owner / compliance officer</td><td>All active SoD violations requiring remediation or exception</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 3 Lifecycle -->
+    <h2 id="lifecycle" style="margin:32px 0 12px;color:var(--brand-dark)">3. Attestation Campaign Lifecycle</h2>
+    <div class="code-block"><span class="cmt">-- Campaign lifecycle</span>
+
+  <span class="fn">1. DEFINE</span>   Admin creates Attestation Policy
+               (scope, certifier type, schedule, deadline)
+         │
+         ▼
+  <span class="fn">2. LAUNCH</span>   Campaign starts — attestation cases generated
+               per person × entitlement combination
+         │
+         ▼
+  <span class="fn">3. REVIEW</span>   Certifiers receive tasks in Web Portal inbox
+               Each case: Approve / Deny / Abstain / Delegate
+         │
+         ▼
+  <span class="fn">4. ESCALATE</span> Non-responses escalated after configured days
+               (to manager's manager or compliance team)
+         │
+         ▼
+  <span class="fn">5. CLOSE</span>    Campaign closes at deadline
+               → Denied cases trigger automatic access revocation
+               → Audit report generated</div>
+
+    <!-- 4 SoD -->
+    <h2 id="sod" style="margin:32px 0 12px;color:var(--brand-dark)">4. Segregation of Duties (SoD)</h2>
+    <p><strong>SoD</strong> prevents one person from holding two conflicting permissions — e.g.,
+       "Create Vendor" AND "Approve Payment" in SAP, which together enable fraud.</p>
+    <div class="code-block"><span class="cmt">-- SoD Rule definition (conceptual)</span>
+
+  <span class="fn">Rule Name</span>: "SAP Payment Fraud Prevention"
+  <span class="fn">Conflict</span>: Role A (<span class="str">FI_VENDOR_CREATE</span>)
+             + Role B (<span class="str">FI_PAYMENT_APPROVE</span>)
+  <span class="fn">Risk Level</span>: Critical
+  <span class="fn">Action</span>: Block assignment if both held
+            OR raise compliance violation for review</div>
+
+    <div class="table-wrap" style="margin-top:16px"><table>
+      <thead><tr><th>SoD Handling Mode</th><th>Behaviour</th></tr></thead>
+      <tbody>
+        <tr><td>Hard Block</td><td>Prevents the second role from being assigned at all</td></tr>
+        <tr><td>Soft Block (Warning)</td><td>Allows assignment but raises a compliance violation</td></tr>
+        <tr><td>Exception with Approval</td><td>Allows with approval from compliance officer + documented justification</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 5 Risk -->
+    <h2 id="risk" style="margin:32px 0 12px;color:var(--brand-dark)">5. Risk Scoring</h2>
+    <p>1IM calculates a <strong>Risk Index</strong> for every identity and entitlement, surfaced in
+       the Compliance Overview dashboard:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Object</th><th>Risk Driven By</th><th>Range</th></tr></thead>
+      <tbody>
+        <tr><td>Person risk index</td><td>Sum of risk weights of all their entitlements</td><td>0–1 (normalised)</td></tr>
+        <tr><td>Entitlement risk</td><td>Manually set or imported from target system classification</td><td>0–1</td></tr>
+        <tr><td>SoD violation risk</td><td>Severity of the conflicting permission combination</td><td>Low / Medium / High / Critical</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-danger">
+      <span class="alert-icon">🚨</span>
+      <div><strong>High-risk identities</strong> (Risk Index > 0.7) should be prioritised in attestation
+      campaigns and reviewed more frequently (quarterly vs annual for low-risk identities).</div>
+    </div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz9" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <div id="quizStep9"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step8.html" class="btn btn-outline">← Step 8: IT Shop</a>
+      <a href="step10.html" class="btn btn-primary" id="nextBtn9">Next: Step 10 — Troubleshooting →</a>
+    </div>
+    <div class="break-timer" id="breakTimer9" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep9', [
+  { q: "What is the purpose of an Attestation Campaign in 1IM?",
+    options: ["To synchronise AD accounts on a schedule","To have human certifiers periodically review and approve or deny existing access","To run automated SoD conflict detection","To provision birthright access for new joiners"],
+    answer: 1,
+    explanation: "Attestation campaigns assign access reviews to certifiers who approve or deny each case. Denied access is automatically revoked via a process chain." },
+  { q: "What happens in 1IM when an attestation certifier clicks 'Deny' on an access case?",
+    options: [
+      "The case is flagged for manual review by an admin",
+      "The entitlement is automatically revoked from the user",
+      "The user is notified and must re-request the access",
+      "Nothing — denial is advisory only"
+    ],
+    answer: 1,
+    explanation: "In One Identity Manager, a Deny decision on an attestation case triggers automatic revocation of the entitlement — a process chain removes the access from the target system. This is a core governance control." },
+  { q: "Which table stores individual attestation decisions in the 1IM database?",
+    options: ["PersonWantsOrg","BaseTree","AttestationCase","JobQueueInfo"],
+    answer: 2,
+    explanation: "AttestationCase holds each review record including the policy, certifier, IsApproved/IsDenied flags, and timestamps." },
+  { q: "What does SoD (Segregation of Duties) prevent?",
+    options: [
+      "Users from having too many AD groups",
+      "One person holding two conflicting permissions that together enable fraud or error",
+      "Duplicate user accounts in Active Directory",
+      "External users from accessing internal applications"
+    ],
+    answer: 1,
+    explanation: "SoD prevents a single person from holding two roles that together create a conflict of interest or fraud risk — e.g., both creating a vendor AND approving payments to that vendor in SAP." },
+  { q: "Which SoD handling mode blocks the conflicting role from being assigned at all?",
+    options: ["Soft Block","Exception with Approval","Hard Block","Audit-Only Mode"],
+    answer: 2,
+    explanation: "Hard Block prevents the second role from being assigned entirely. No exception or override is possible — the request is rejected outright." },
+  { q: "In the attestation campaign lifecycle, what triggers the Escalation phase?",
+    options: [
+      "An admin manually starts escalation from Manager",
+      "A certifier denies more than 10% of cases",
+      "A certifier fails to respond within the configured deadline",
+      "The campaign closes with no decisions made"
+    ],
+    answer: 2,
+    explanation: "Escalation is triggered automatically when a certifier fails to respond to their attestation tasks within the configured number of days. The case escalates to their manager or a secondary certifier." },
+  { q: "Which SoD handling mode allows an exception but requires documented approval from a compliance officer?",
+    options: ["Hard Block","Soft Block","Exception with Approval","Audit-Only Mode"],
+    answer: 2,
+    explanation: "Exception with Approval allows the conflicting role combination if a compliance officer explicitly approves it with a recorded justification — balancing operational need with compliance oversight." },
+  { q: "What does the Risk Index value on a Person record represent?",
+    options: ["Number of open IT Shop requests","A 0–1 score reflecting cumulative risk of the person's held permissions","Days until ExitDate","Count of failed DBQueue entries"],
+    answer: 1,
+    explanation: "The Risk Index aggregates the risk scores of all entitlements held by a person (0–1). High values prioritise the person's access for attestation review." }
+]);
+document.getElementById('nextBtn9').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step9',100);
+  IDAM.startBreak('breakTimer9', function(){ window.location.href='step10.html'; });
+});
+</script>
+</body>
+</html>

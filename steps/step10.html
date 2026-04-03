@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step10"/>
+  <title>Step 10 — Troubleshooting | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html" class="active">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 10 — Troubleshooting</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 10 — Troubleshooting, Scripting &amp; Certification</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-red">Advanced</span>
+      <span class="tag tag-blue">~80 min</span>
+      <span class="tag tag-amber">OI-CPI Prep</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#logs">Log Locations &amp; Tools</a></li>
+      <li><a href="#errors">Common Errors &amp; Fixes</a></li>
+      <li><a href="#perf">Performance Tuning</a></li>
+      <li><a href="#patterns">VB.Net Scripting Patterns</a></li>
+      <li><a href="#cert">OI-CPI Certification Guide</a></li>
+      <li><a href="#quiz10">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 Logs -->
+    <h2 id="logs" style="margin:32px 0 12px;color:var(--brand-dark)">1. Log Locations &amp; Tools</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Log Type</th><th>Location</th><th>Used For</th></tr></thead>
+      <tbody>
+        <tr><td>Job Server log</td><td><code>%ProgramData%\One Identity\One Identity Manager\Log\</code></td>
+            <td>Process step execution, connector calls, errors</td></tr>
+        <tr><td>Sync log (in DB)</td><td>Manager → Target Systems → Sync History</td>
+            <td>Sync run details, mapping errors, object counts</td></tr>
+        <tr><td>DBQueue log</td><td><code>SELECT * FROM JobQueueInfo WHERE State = 2</code></td>
+            <td>Stuck / failed queue entries</td></tr>
+        <tr><td>Application Server log</td><td>IIS logs + Windows Event Viewer</td>
+            <td>REST API errors, auth failures</td></tr>
+        <tr><td>Designer compile log</td><td>Designer → View → Output window</td>
+            <td>VB.Net compile errors, schema validation</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-success">
+      <span class="alert-icon">✅</span>
+      <div>Use the free <strong>LogInsights</strong> tool to parse and analyse 1IM logs visually:
+      <a href="https://github.com/OneIdentity/IdentityManager.LogInsights" target="_blank">
+      github.com/OneIdentity/IdentityManager.LogInsights</a></div>
+    </div>
+
+    <!-- 2 Common Errors -->
+    <h2 id="errors" style="margin:32px 0 12px;color:var(--brand-dark)">2. Common Errors &amp; Fixes</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Error</th><th>Likely Cause</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr><td>DBQueue entries stuck in State=2</td><td>Job Server stopped or overloaded</td>
+            <td>Restart Job Service; check log for last error; increase thread count</td></tr>
+        <tr><td>Sync fails: "Connection refused"</td><td>Target system offline or firewall blocking</td>
+            <td>Test connectivity (Test-NetConnection); check service account perms</td></tr>
+        <tr><td>VB.Net compile error in Designer</td><td>Syntax error or missing reference</td>
+            <td>Check Designer Output window; VB.Net not C# — check syntax carefully</td></tr>
+        <tr><td>Web Portal blank after login</td><td>Application Server URL misconfigured</td>
+            <td>Check Web Portal config file: <code>appconfig.json</code> → API URL</td></tr>
+        <tr><td>Provisioning not happening</td><td>Process chain not attached to event</td>
+            <td>Designer → process → check event binding on correct table/event type</td></tr>
+        <tr><td>"Object not found" in script</td><td>UID FK is empty or object deleted</td>
+            <td>Add null check before GetObject(); use <code>If Not obj Is Nothing</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 3 Performance -->
+    <h2 id="perf" style="margin:32px 0 12px;color:var(--brand-dark)">3. Performance Tuning</h2>
+    <ul style="margin:10px 0 10px 24px;line-height:2.1">
+      <li>Add SQL indexes on frequently queried columns (e.g. <code>CentralAccount</code>, <code>SAMAccountName</code>)</li>
+      <li>Increase Job Server thread count for high-volume environments (config: <code>JobServiceConfig.exe</code>)</li>
+      <li>Schedule heavy sync jobs (full AD sync) outside business hours</li>
+      <li>Use <strong>delta sync</strong> for frequent runs; full sync weekly maximum</li>
+      <li>Archive old DBQueue entries — <code>JobQueueInfo</code> table bloat slows polling</li>
+      <li>Set appropriate <strong>object lifecycle</strong> retention — don't keep history forever</li>
+    </ul>
+
+    <!-- 4 Scripting Patterns -->
+    <h2 id="patterns" style="margin:32px 0 12px;color:var(--brand-dark)">4. VB.Net Scripting Patterns Cheatsheet</h2>
+    <div class="code-block"><span class="cmt">' 1. Safe null-check before reading FK object</span>
+<span class="kw">If Not</span> IsNullOrEmpty(Value(<span class="str">"UID_PersonHead"</span>)) <span class="kw">Then</span>
+    <span class="kw">Dim</span> mgr = Session.Source().GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_PersonHead"</span>))
+<span class="kw">End If</span>
+
+<span class="cmt">' 2. Query multiple objects (collection)</span>
+<span class="kw">Dim</span> coll <span class="kw">As</span> IEntityCollection
+coll = Session.Source().GetCollection(<span class="str">"ADSAccount"</span>,
+       <span class="str">"UID_Person = '"</span> &amp; Value(<span class="str">"UID_Person"</span>) &amp; <span class="str">"'"</span>)
+<span class="kw">For Each</span> acc <span class="kw">In</span> coll
+    Conn.LogInfo(acc.GetValue(<span class="str">"SAMAccountName"</span>).ToString())
+<span class="kw">Next</span>
+
+<span class="cmt">' 3. Conditional process step — return True to execute, False to skip</span>
+<span class="kw">Function</span> <span class="fn">ShouldProvision</span>() <span class="kw">As Boolean</span>
+    <span class="kw">Return</span> Value(<span class="str">"IsInActive"</span>) = <span class="str">"0"</span> <span class="kw">AndAlso Not</span> IsNullOrEmpty(Value(<span class="str">"UID_Department"</span>))
+<span class="kw">End Function</span></div>
+
+    <!-- 5 Certification -->
+    <h2 id="cert" style="margin:32px 0 12px;color:var(--brand-dark)">5. OI-CPI Certification Guide</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Topic Area</th><th>Weight</th><th>Covered In</th></tr></thead>
+      <tbody>
+        <tr><td>Architecture &amp; Installation</td><td>~20%</td><td>Steps 1–2</td></tr>
+        <tr><td>Data Model &amp; Schema</td><td>~15%</td><td>Step 3</td></tr>
+        <tr><td>Identity Lifecycle &amp; JML</td><td>~15%</td><td>Step 4</td></tr>
+        <tr><td>Synchronization &amp; Connectors</td><td>~15%</td><td>Step 5</td></tr>
+        <tr><td>Designer &amp; Scripting</td><td>~10%</td><td>Step 6</td></tr>
+        <tr><td>Role Model, IT Shop, Attestation</td><td>~20%</td><td>Steps 7–9</td></tr>
+        <tr><td>Troubleshooting &amp; Operations</td><td>~5%</td><td>Step 10</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-info">
+      <span class="alert-icon">🎓</span>
+      <div>Exam: <strong>OI-CPI</strong> via Pearson VUE (~$200 USD). Register at
+      <a href="https://learning.oneidentity.com/certifications" target="_blank">learning.oneidentity.com/certifications</a>.
+      Passing score: ~70%. Recertification every 2 years.</div>
+    </div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz10" style="margin:32px 0 12px;color:var(--brand-dark)">6. Final Quiz</h2>
+    <div id="quizStep10"></div>
+
+    <div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));
+                color:#fff;border-radius:var(--radius);padding:32px;text-align:center;margin-top:40px">
+      <div style="font-size:2.5rem;margin-bottom:12px">🎉</div>
+      <h2 style="margin-bottom:8px">Curriculum Complete!</h2>
+      <p style="opacity:.9;margin-bottom:20px">You've completed all 10 steps of the 1IM learning curriculum.
+         Time to consolidate with labs and prepare for the OI-CPI exam.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+        <a href="../labs/labs.html" class="btn btn-primary">Start Labs →</a>
+        <a href="../resources/certification.html" class="btn btn-secondary">OI-CPI Cert Guide</a>
+        <a href="../index.html" class="btn btn-secondary">Back to Home</a>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:24px;flex-wrap:wrap;gap:12px">
+      <a href="step9.html" class="btn btn-outline">← Step 9: Attestation</a>
+    </div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep10', [
+  { q: "What does a DBQueue entry with State=2 indicate?",
+    options: ["Entry completed successfully","Entry is pending","Entry failed or Job Server is stopped/overloaded","Entry was cancelled by an admin"],
+    answer: 2,
+    explanation: "State=2 in JobQueueInfo means 'in processing' or 'failed'. Entries piling up here usually mean the Job Server has stopped or threw an unhandled exception." },
+  { q: "Where are One Identity Manager Job Server logs stored by default on Windows?",
+    options: ["C:\\Windows\\System32\\logs\\","%ProgramData%\\One Identity\\One Identity Manager\\Log\\","C:\\inetpub\\logs\\","In the SQL Server JobLog table only"],
+    answer: 1,
+    explanation: "Job Server logs are written to %ProgramData%\\One Identity\\One Identity Manager\\Log\\ — plain text files parseable with the free LogInsights tool." },
+  { q: "What is the LogInsights tool used for?",
+    options: ["Provisioning AD accounts from a CSV","Parsing and visualising 1IM Job Server log files","Scanning the 1IM database for orphaned objects","Comparing sync project configurations"],
+    answer: 1,
+    explanation: "LogInsights (github.com/OneIdentity/IdentityManager.LogInsights) is a free open-source tool for filtering, searching, and visualising 1IM Job Server log files." },
+  { q: "What is the default port for the 1IM Application Server REST API?",
+    options: ["80","443","8182","1433"],
+    answer: 2,
+    explanation: "Port 8182 is the default for the 1IM Application Server. Port 1433 is SQL Server; 443 is HTTPS/IIS for the Web Portal." },
+  { q: "My AD sync is not importing any objects. What is the first thing to check?",
+    options: ["Restart the Web Portal IIS site","Verify the Base DN matches the target OU and the service account has read rights","Run a full sync immediately","Check the AttestationCase table for errors"],
+    answer: 1,
+    explanation: "A wrong Base DN or insufficient OU permissions are the most common causes of zero-object syncs. Check both before anything else." },
+  { q: "After making changes in Designer, what must you do before they take effect?",
+    options: ["Restart IIS","Compile and deploy the database","Restart the Job Server service","Refresh the Web Portal cache"],
+    answer: 1,
+    explanation: "Designer changes are saved to SQL but must be compiled and deployed (Database → Compile) before the Job Server picks them up." },
+  { q: "What is the pass mark for the OI-CPI (One Identity Certified Professional — Identity Manager) exam?",
+    options: ["60%","65%","70%","80%"],
+    answer: 2,
+    explanation: "The OI-CPI exam requires a score of 70% or higher to pass. It is delivered via Pearson VUE and costs approximately $200." },
+  { q: "How long is the OI-CPI exam?",
+    options: ["45 minutes","60 minutes","90 minutes","120 minutes"],
+    answer: 2,
+    explanation: "The OI-CPI exam is 90 minutes long, covering all 7 domains of One Identity Manager across approximately 60 questions." }
+]);
+IDAM.saveProgress('step10', 100);
+</script>
+</body>
+</html>

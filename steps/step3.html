@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step3"/>
+  <title>Step 3 — Data Model | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html" class="active">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 3 — Data Model</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 03 — Data Model &amp; Schema Browser</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-green">Beginner</span>
+      <span class="tag tag-blue">~50 min</span>
+      <span class="tag tag-purple">Schema Deep Dive</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#person">The Person Table</a></li>
+      <li><a href="#accounts">Account Tables</a></li>
+      <li><a href="#uns">Universal (UNS*) Tables</a></li>
+      <li><a href="#diagram">UID Relationship Diagram</a></li>
+      <li><a href="#browser">Using the Schema Browser</a></li>
+      <li><a href="#quiz3">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 Person -->
+    <h2 id="person" style="margin:32px 0 12px;color:var(--brand-dark)">1. The Person Table</h2>
+    <p>The <code>Person</code> table is the <strong>central identity object</strong> in 1IM.
+       Every employee, contractor, or service account identity is a row in this table.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>UID_Person</code></td><td>GUID (PK)</td><td>Unique identifier — referenced by all linked accounts</td></tr>
+        <tr><td><code>FirstName</code></td><td>nvarchar</td><td>Legal first name</td></tr>
+        <tr><td><code>LastName</code></td><td>nvarchar</td><td>Legal last name</td></tr>
+        <tr><td><code>CentralAccount</code></td><td>nvarchar</td><td>Primary login name (often employee ID)</td></tr>
+        <tr><td><code>IsExternal</code></td><td>bit</td><td>1 = contractor / external identity</td></tr>
+        <tr><td><code>IsInActive</code></td><td>bit</td><td>1 = leaver / inactive</td></tr>
+        <tr><td><code>UID_Department</code></td><td>GUID (FK)</td><td>Links to Department org object</td></tr>
+        <tr><td><code>UID_PersonHead</code></td><td>GUID (FK)</td><td>Manager (self-referential FK)</td></tr>
+        <tr><td><code>EntryDate</code></td><td>datetime</td><td>Join date — triggers joiner process</td></tr>
+        <tr><td><code>ExitDate</code></td><td>datetime</td><td>Leave date — triggers leaver process</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 2 Accounts -->
+    <h2 id="accounts" style="margin:32px 0 12px;color:var(--brand-dark)">2. Account Tables</h2>
+    <p>Target system accounts are stored in separate tables, each with a FK back to <code>Person</code>:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Table</th><th>Target System</th><th>Key Columns</th></tr></thead>
+      <tbody>
+        <tr><td><code>ADSAccount</code></td><td>Active Directory</td><td>SAMAccountName, IsDisabled, UID_ADSContainer</td></tr>
+        <tr><td><code>AADUser</code></td><td>Azure AD / Entra ID</td><td>UserPrincipalName, IsLicensed, UID_AADOrganization</td></tr>
+        <tr><td><code>SAPUser</code></td><td>SAP R/3 / S4</td><td>Bname (username), Client, UID_SAPMandant</td></tr>
+        <tr><td><code>EXOMailbox</code></td><td>Exchange Online</td><td>PrimarySmtpAddress, MailboxType</td></tr>
+        <tr><td><code>UNSAccountB</code></td><td>Generic / Custom</td><td>AccountName, UID_UNSRootB (connector root)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>All account tables share a common pattern: they have a <code>UID_Person</code> foreign key.
+      When this FK is populated, 1IM treats the account as <strong>linked</strong> and manages its lifecycle
+      based on the person's status.</div>
+    </div>
+
+    <!-- 3 UNS -->
+    <h2 id="uns" style="margin:32px 0 12px;color:var(--brand-dark)">3. Universal (UNS*) Tables</h2>
+    <p>For custom or unsupported target systems, 1IM provides generic <strong>Universal Namespace (UNS)</strong> tables:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Table</th><th>Represents</th></tr></thead>
+      <tbody>
+        <tr><td><code>UNSRootB</code></td><td>Connector root / target system definition</td></tr>
+        <tr><td><code>UNSContainerB</code></td><td>OU / container / group in the target</td></tr>
+        <tr><td><code>UNSAccountB</code></td><td>User account in the target</td></tr>
+        <tr><td><code>UNSGroupB</code></td><td>Group / role / entitlement in the target</td></tr>
+        <tr><td><code>UNSAccountInUNSGroup</code></td><td>Account ↔ group membership</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 4 Diagram -->
+    <h2 id="diagram" style="margin:32px 0 12px;color:var(--brand-dark)">4. UID Relationship Diagram</h2>
+    <div class="code-block"><span class="cmt">-- Core identity relationship (simplified)</span>
+
+  ┌────────────┐     1:N     ┌──────────────┐
+  │   Person   │ ──────────► │  ADSAccount  │
+  │UID_Person  │             │UID_Person(FK)│
+  └─────┬──────┘             └──────────────┘
+        │ 1:N
+        ▼
+  ┌────────────┐     1:N     ┌──────────────┐
+  │ Department │ ──────────► │   Person     │
+  │UID_Dept(PK)│             │UID_Dept (FK) │
+  └────────────┘             └──────────────┘
+
+  ┌────────────┐     1:N     ┌──────────────┐
+  │ UNSRootB   │ ──────────► │ UNSAccountB  │
+  │(connector) │             │UID_UNSRootB  │
+  └────────────┘             └──────────────┘</div>
+
+    <!-- 5 Schema Browser -->
+    <h2 id="browser" style="margin:32px 0 12px;color:var(--brand-dark)">5. Using the Schema Browser</h2>
+    <p>The <strong>online 1IM Schema Browser</strong> lets you explore every table, column, and relationship
+       without installing 1IM:</p>
+    <a href="https://iq.quest.com/one-identity-manager-schema-browser" target="_blank"
+       class="btn btn-outline" style="margin-bottom:16px">Open Schema Browser ↗</a>
+    <div class="alert alert-success">
+      <span class="alert-icon">✅</span>
+      <div>In Designer, use <strong>Edit → Schema browser</strong> to browse live schema including custom columns
+      you have added. The <code>DialogTable</code> and <code>DialogColumn</code> meta-tables describe all
+      schema objects dynamically.</div>
+    </div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz3" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <div id="quizStep3"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step2.html" class="btn btn-outline">← Step 2: Installation</a>
+      <a href="step4.html" class="btn btn-primary" id="nextBtn3">Next: Step 4 — Identity Lifecycle →</a>
+    </div>
+    <div class="break-timer" id="breakTimer3" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep3', [
+  { q: "What is the primary key format used for all objects in 1IM?",
+    options: ["Integer auto-increment","GUID prefixed with UID_","SHA-256 hash","CentralAccount value"],
+    answer: 1,
+    explanation: "Every 1IM object has a GUID primary key named UID_<TableName> (e.g. UID_Person, UID_Department). Foreign keys follow the same naming convention." },
+  { q: "Which table stores the central identity record in 1IM?",
+    options: ["ADSAccount","UNSAccountB","Person","BaseTree"],
+    answer: 2,
+    explanation: "Person is the master identity object. Every employee, contractor, or service account owner is a Person record — all accounts link back via UID_Person." },
+  { q: "Which column on Person stores the primary login/username?",
+    options: ["FirstName","UID_Person","CentralAccount","SAMAccountName"],
+    answer: 2,
+    explanation: "CentralAccount is the canonical username on Person — used as the seed for account provisioning rules across target systems." },
+  { q: "What does UID_PersonHead on the Person table represent?",
+    options: ["The person's own primary key","The person's direct manager","A link to the IT Shop shelf","The person's AD account"],
+    answer: 1,
+    explanation: "UID_PersonHead is a self-referential FK pointing to the manager's Person record — used in approval workflows and org chart visualisations." },
+  { q: "Which date columns on Person trigger JML processes?",
+    options: ["CreatedDate and ModifiedDate","StartDate and EndDate","EntryDate and ExitDate","ActivationDate and ExpiryDate"],
+    answer: 2,
+    explanation: "EntryDate triggers the Joiner process when it equals today; ExitDate triggers the Leaver process and account disablement." },
+  { q: "Where are Business Roles, Application Roles, and IT Shop nodes all stored?",
+    options: ["Person","AccProduct","BaseTree","UNSAccountB"],
+    answer: 2,
+    explanation: "BaseTree is the polymorphic role table. The ObjectType column distinguishes the subtype (OrgRole, ITShopOrg, etc.)." },
+  { q: "Which table stores IT Shop access requests?",
+    options: ["AccProduct","BaseTree","PersonWantsOrg","AttestationCase"],
+    answer: 2,
+    explanation: "PersonWantsOrg (PWO) holds each IT Shop request record including the requester, requested role, and approval state." },
+  { q: "Which column in the Person table is used as a foreign key reference by all linked account tables?",
+    options: ["CentralAccount","PersonID","UID_Person","PersonGUID"],
+    answer: 2,
+    explanation: "UID_Person is the GUID primary key of the Person table and is used as a FK in every account table (ADSAccount, AADUser, SAPUser, UNSAccountB, etc.) to link accounts to their identity." }
+]);
+document.getElementById('nextBtn3').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step3',100);
+  IDAM.startBreak('breakTimer3', function(){ window.location.href='step4.html'; });
+});
+</script>
+</body>
+</html>

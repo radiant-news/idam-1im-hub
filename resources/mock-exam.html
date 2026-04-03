@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Mock Exam | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    #exam-start, #exam-body, #exam-score { display:none; }
+    #exam-start.active, #exam-body.active, #exam-score.active { display:block; }
+    .exam-wrap { max-width:760px; margin:0 auto; padding:32px 24px; }
+    .timer-bar { display:flex; justify-content:space-between; align-items:center;
+      background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius);
+      padding:12px 20px; margin-bottom:24px; position:sticky; top:64px; z-index:50;
+      box-shadow:var(--shadow); }
+    #timerDisplay { font-size:1.4rem; font-weight:800; color:var(--brand-primary);
+      font-variant-numeric:tabular-nums; }
+    #timerDisplay.warn { color:var(--danger); animation:pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+    #examProgress { font-size:.85rem; color:var(--text-muted); }
+    .exam-q-card { background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:28px; margin-bottom:20px; }
+    .exam-q-card .q-num { font-size:.8rem; font-weight:700; color:var(--brand-primary);
+      text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; }
+    .exam-q-card .q-text { font-size:1rem; font-weight:600; margin-bottom:18px; line-height:1.6; }
+    .exam-opt { border:2px solid var(--border); border-radius:8px; padding:12px 16px;
+      margin:8px 0; cursor:pointer; display:flex; align-items:center; gap:10px;
+      transition:border-color .15s, background .15s; font-size:.93rem; }
+    .exam-opt:hover { border-color:var(--brand-primary); background:#eff6ff; }
+    .exam-opt.selected { border-color:var(--brand-primary); background:#dbeafe; }
+    .exam-opt.correct  { border-color:var(--success); background:#f0fdf4; color:#166534; }
+    .exam-opt.wrong    { border-color:var(--danger);  background:#fef2f2; color:#991b1b; }
+    .exam-opt .opt-letter { background:var(--brand-primary); color:#fff; border-radius:50%;
+      width:26px; height:26px; display:flex; align-items:center; justify-content:center;
+      font-size:.75rem; font-weight:700; flex-shrink:0; }
+    .exam-nav { display:flex; justify-content:space-between; gap:12px; margin-top:24px; flex-wrap:wrap; }
+    .domain-bar { margin:12px 0; }
+    .domain-bar-label { display:flex; justify-content:space-between; font-size:.82rem;
+      color:var(--text-muted); margin-bottom:4px; }
+    #score-summary { max-width:680px; margin:0 auto; text-align:center; }
+    .score-circle { width:140px; height:140px; border-radius:50%;
+      border:8px solid var(--brand-primary); display:flex; flex-direction:column;
+      align-items:center; justify-content:center; margin:0 auto 24px; }
+    .score-circle .pct { font-size:2rem; font-weight:800; color:var(--brand-primary); }
+    .score-circle .lbl { font-size:.75rem; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html">Certification</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="mock-exam.html" class="active">Mock Exam</a>
+  </div>
+</div></nav>
+
+<!-- Landing -->
+<div id="exam-start" class="active">
+  <div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));color:#fff;padding:48px 24px;text-align:center">
+    <div style="font-size:2.5rem;margin-bottom:10px">📝</div>
+    <h1 style="font-size:2rem;margin-bottom:8px">OI-CPI Mock Exam</h1>
+    <p style="opacity:.9;max-width:560px;margin:0 auto">Simulate the real exam before exam day.</p>
+  </div>
+  <div class="exam-wrap">
+    <div class="grid-2" style="margin-bottom:28px">
+      <div class="card" style="text-align:center">
+        <div style="font-size:2rem">❓</div><h3>60 Questions</h3>
+        <p>MCQ covering all 7 OI-CPI exam domains weighted by real exam blueprint.</p>
+      </div>
+      <div class="card" style="text-align:center">
+        <div style="font-size:2rem">⏱</div><h3>90 Minutes</h3>
+        <p>Timed countdown — just like the real Pearson VUE exam. Pass mark: 70%.</p>
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <span class="alert-icon">💡</span>
+      <div>Tip: Complete all 10 curriculum steps before attempting this exam. Review weak domains in the score breakdown at the end.</div>
+    </div>
+    <div style="text-align:center;margin-top:28px">
+      <button onclick="startExam()" class="btn btn-primary" style="font-size:1.05rem;padding:14px 36px">Start Exam →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Exam Body -->
+<div id="exam-body">
+  <div class="exam-wrap">
+    <div class="timer-bar">
+      <div><span style="font-size:.8rem;color:var(--text-muted);display:block">Time Remaining</span>
+        <span id="timerDisplay">90:00</span></div>
+      <div id="examProgress" style="text-align:right">Question 1 of 60
+        <div class="progress-bar-wrap" style="width:200px;margin-top:4px">
+          <div class="progress-bar" id="examProgressBar" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+    <div id="questionContainer"></div>
+    <div class="exam-nav">
+      <button id="prevBtn" onclick="navigate(-1)" class="btn btn-outline" disabled>← Previous</button>
+      <button id="nextBtn" onclick="navigate(1)" class="btn btn-primary">Next →</button>
+      <button id="submitBtn" onclick="submitExam()" class="btn btn-primary" style="display:none;background:var(--success)">Submit Exam ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Score Summary -->
+<div id="exam-score">
+  <div class="exam-wrap">
+    <div id="score-summary"></div>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+/* ── Exam Engine Variables ── */
+var totalQ = 60, timeLimit = 90 * 60, currentQ = 0, answers = [], timerInterval = null, examStarted = false;
+
+var questions = [
+/* --- ARCHITECTURE (~12q) --- */
+{q:"What is the primary role of the Job Server in One Identity Manager?",
+ options:["Hosts the Web Portal UI","Polls the DBQueue and executes process steps","Stores the 1IM SQL database","Manages user authentication"],
+ answer:1,domain:"Architecture"},
+{q:"Which SQL Server table drives all automation in 1IM?",
+ options:["Person","ADSAccount","JobQueueInfo","BaseTree"],
+ answer:2,domain:"Architecture"},
+{q:"In what order should 1IM components be installed?",
+ options:["Web Portal → SQL DB → Job Server → App Server","SQL DB → Job Server → App Server → Web Portal","App Server → SQL DB → Web Portal → Job Server","Job Server → SQL DB → App Server → Web Portal"],
+ answer:1,domain:"Architecture"},
+{q:"Which component is the 1IM configuration IDE for process chains and scripts?",
+ options:["Manager","Synchronization Editor","Designer","Web Portal"],
+ answer:2,domain:"Architecture"},
+{q:"What is the minimum recommended RAM for a 1IM all-in-one lab installation?",
+ options:["4 GB","8 GB","16 GB","32 GB"],
+ answer:2,domain:"Architecture"},
+{q:"Which component provides the Angular-based self-service portal for end users?",
+ options:["Manager","Designer","Application Server","Web Portal"],
+ answer:3,domain:"Architecture"},
+{q:"What database platform does One Identity Manager require?",
+ options:["Oracle Database","MySQL","Microsoft SQL Server","PostgreSQL"],
+ answer:2,domain:"Architecture"},
+{q:"Which Windows service must be running for DBQueue entries to be processed?",
+ options:["W3SVC (IIS)","One Identity Manager Job Service","SQL Server Agent","One Identity Manager App Service"],
+ answer:1,domain:"Architecture"},
+{q:"What is the purpose of the Synchronization Editor?",
+ options:["Edit VB.Net scripts and process chains","Configure connectors and sync projects to target systems","Manage IT Shop service items","View and edit Person records"],
+ answer:1,domain:"Architecture"},
+{q:"What does DBQueue State=2 indicate in JobQueueInfo?",
+ options:["Entry completed successfully","Entry is pending","Entry is in-processing or failed","Entry was cancelled"],
+ answer:2,domain:"Architecture"},
+{q:"Which port does the 1IM Application Server REST API use by default?",
+ options:["80","443","8182","1433"],
+ answer:2,domain:"Architecture"},
+{q:"What tool is used to parse and visualise 1IM Job Server log files?",
+ options:["Designer Output Window","LogInsights (GitHub)","SQL Server Profiler","Windows Event Viewer"],
+ answer:1,domain:"Architecture"},
+/* --- DATA MODEL (~9q) --- */
+{q:"What is the primary key format used for all objects in 1IM?",
+ options:["Integer auto-increment","GUID prefixed with UID_","SHA-256 hash","CentralAccount value"],
+ answer:1,domain:"Data Model"},
+{q:"Which table stores the central identity record in 1IM?",
+ options:["ADSAccount","UNSAccountB","Person","BaseTree"],
+ answer:2,domain:"Data Model"},
+{q:"What column on the Person table stores the primary login/username?",
+ options:["FirstName","UID_Person","CentralAccount","SAMAccountName"],
+ answer:2,domain:"Data Model"},
+/* --- DATA MODEL continued (q16-21) --- */
+{q:"What does the UID_PersonHead column on the Person table represent?",
+ options:["The person's department head / manager","The person's own primary key","A link to the IT Shop shelf","The person's active AD account"],
+ answer:0,domain:"Data Model"},
+{q:"Which date column on Person triggers the Joiner process when it equals today?",
+ options:["ExitDate","CreatedDate","EntryDate","ActivationDate"],
+ answer:2,domain:"Data Model"},
+{q:"What ObjectType value in BaseTree identifies a Business Role?",
+ options:["ITShopOrg","OrgRole","ApplicationRole","DepartmentNode"],
+ answer:1,domain:"Data Model"},
+{q:"Which table stores IT Shop service-item requests (PWO)?",
+ options:["AccProduct","BaseTree","PersonWantsOrg","AttestationCase"],
+ answer:2,domain:"Data Model"},
+{q:"Setting IsInActive=1 on a Person record triggers which process?",
+ options:["Joiner","Mover","Leaver","Reconciliation"],
+ answer:2,domain:"Data Model"},
+{q:"Which table holds generic target-system accounts when no vendor-specific schema exists?",
+ options:["ADSAccount","UNSAccountB","AccProduct","BaseTree"],
+ answer:1,domain:"Data Model"},
+/* --- IDENTITY LIFECYCLE (~9q) --- */
+{q:"Which event fires the Joiner process chain in 1IM?",
+ options:["Person.IsInActive set to 1","Person.EntryDate equals today","ADSAccount created in AD","IT Shop request approved"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"What is the primary outcome of the Leaver process?",
+ options:["Creates accounts in all target systems","Disables accounts and removes entitlements","Moves the person to a new department","Runs a full reconciliation sync"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"Which Person column change most commonly triggers the Mover process?",
+ options:["CentralAccount rename","UID_Department or job title change","Password reset","ExitDate set to a past date"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"What is 'birthright access' in 1IM?",
+ options:["Access manually requested via IT Shop","Access automatically granted based on identity attributes like department","Access inherited from a parent Business Role","Access granted after attestation approval"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"What is an Account Definition in 1IM?",
+ options:["A VB.Net script that builds SAMAccountName","A rule set defining when/how an account is created in a target system","A SQL view joining Person and ADSAccount","An attestation policy for AD accounts"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"When ExitDate is reached for a Person, what does 1IM do by default?",
+ options:["Deletes the Person record immediately","Disables target-system accounts and triggers the Leaver process chain","Sends an email to the helpdesk only","Nothing — manual action is required"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"Which column on ADSAccount controls whether the AD account is disabled?",
+ options:["IsInActive","IsDisabled","AccountExpires","LockoutTime"],
+ answer:1,domain:"Identity Lifecycle"},
+{q:"The Mover process recalculates which type of access?",
+ options:["Only IT Shop-requested entitlements","Only manually assigned AD groups","Birthright / dynamic role memberships based on updated attributes","Attestation campaign assignments"],
+ answer:2,domain:"Identity Lifecycle"},
+{q:"What does JML stand for in identity lifecycle management?",
+ options:["Job, Manager, Leaver","Joiner, Mover, Leaver","Join, Merge, Leave","Junior, Mid, Lead"],
+ answer:1,domain:"Identity Lifecycle"},
+/* --- SYNCHRONISATION & CONNECTORS (~8q) --- */
+{q:"What is the difference between provisioning and reconciliation in 1IM?",
+ options:["They are the same thing","Provisioning pushes 1IM changes to target; reconciliation pulls target data into 1IM","Provisioning reads from AD; reconciliation writes to AD","Provisioning is manual; reconciliation is automated"],
+ answer:1,domain:"Synchronisation"},
+{q:"Which 1IM component is used to create and manage connector sync projects?",
+ options:["Designer","Manager","Synchronisation Editor","Web Portal"],
+ answer:2,domain:"Synchronisation"},
+{q:"When should you use delta sync instead of full sync?",
+ options:["Never — full sync is always more reliable","For frequent scheduled runs to process only changed objects","Only after a major bulk import","Only when the Job Server is restarted"],
+ answer:1,domain:"Synchronisation"},
+{q:"Which AD attribute does 1IM use for delta sync change detection?",
+ options:["objectGUID","sAMAccountName","USNChanged","pwdLastSet"],
+ answer:2,domain:"Synchronisation"},
+{q:"Where can you view the history of past synchronisation runs in 1IM?",
+ options:["Designer → Output Window","Manager → Target Systems → Synchronisation History","Web Portal → Admin → Logs","JobQueueInfo WHERE TaskName='Sync'"],
+ answer:1,domain:"Synchronisation"},
+{q:"What happens in 1IM if a sync project finds an AD account with no matching Person?",
+ options:["It is ignored permanently","Depending on mapping rules it can be linked, provisioned as unlinked, or deleted","The sync run fails with an error","The account is disabled automatically"],
+ answer:1,domain:"Synchronisation"},
+{q:"Which table records the outcome statistics of each synchronisation run?",
+ options:["JobQueueInfo","DPRProjectionHistory","BaseTree","AccProduct"],
+ answer:1,domain:"Synchronisation"},
+{q:"What is the primary matching key used to link an ADSAccount to its Person?",
+ options:["DistinguishedName","DisplayName","UID_Person foreign key (resolved via account definition)","ObjectSID"],
+ answer:2,domain:"Synchronisation"},
+/* --- DESIGNER & SCRIPTING (~7q) --- */
+{q:"In Designer, what must you do after saving changes before they take effect?",
+ options:["Restart IIS","Compile and deploy the database","Restart the Job Server service","Refresh the Web Portal cache"],
+ answer:1,domain:"Designer"},
+{q:"What VB.Net object do you use to write a debug message to the Job Server log?",
+ options:["Session.LogInfo()","Value.Debug()","Conn.LogInfo()","Logger.Write()"],
+ answer:2,domain:"Designer"},
+{q:"Which VB.Net API call loads a single related object by type and UID?",
+ options:["Session.Source().GetCollection()","Conn.GetSingle()","Session.Source().GetObject()","Value.GetRelated()"],
+ answer:2,domain:"Designer"},
+{q:"What is IUnitOfWork used for in 1IM VB.Net scripting?",
+ options:["Looping through a collection of objects","Batching multiple object changes into a single save transaction","Connecting to a remote target system","Encrypting sensitive column values"],
+ answer:1,domain:"Designer"},
+{q:"Which Designer tool lets you trace which process chain fires for a given DB event?",
+ options:["Schema browser","Process Editor / Process Viewer","SQL console","Sync log viewer"],
+ answer:1,domain:"Designer"},
+{q:"What does Value(\"CentralAccount\") return in a 1IM process step script?",
+ options:["The UID of the current object","The CentralAccount value of the object that triggered the process step","A collection of all Person records","The AD SAMAccountName from ADSAccount"],
+ answer:1,domain:"Designer"},
+{q:"Which guard function should always be called before using a foreign-key UID in GetObject()?",
+ options:["IsNotNull()","CheckUID()","IsNullOrEmpty()","ValidateGUID()"],
+ answer:2,domain:"Designer"},
+/* --- ROLE MODEL (~5q) --- */
+{q:"What is the difference between a Business Role and an Application Role in 1IM?",
+ options:["They are identical — both stored in BaseTree","Business Roles represent job functions with target entitlements; Application Roles control access to 1IM itself","Application Roles provision AD groups; Business Roles provision SAP profiles","Business Roles are manual only; Application Roles are dynamic"],
+ answer:1,domain:"Role Model"},
+{q:"Where are both Business Roles and Application Roles stored in the 1IM database?",
+ options:["Person","AccProduct","BaseTree","UNSAccountB"],
+ answer:2,domain:"Role Model"},
+{q:"What is dynamic role membership in 1IM?",
+ options:["An admin manually assigns a role to each person","Role membership is calculated automatically based on a SQL or VB.Net condition on Person attributes","Roles are assigned only via IT Shop requests","Roles sync from AD groups automatically"],
+ answer:1,domain:"Role Model"},
+{q:"Which column in BaseTree distinguishes the subtype of a role record?",
+ options:["UID_Org","Ident_Org","ObjectType","UID_OrgParent"],
+ answer:2,domain:"Role Model"},
+{q:"What is Segregation of Duties (SoD) in 1IM?",
+ options:["A sync schedule that separates read and write operations","A compliance rule preventing one person from holding two conflicting permissions","A Designer feature that separates test and production configs","An attestation campaign type"],
+ answer:1,domain:"Role Model"},
+/* --- IT SHOP (~5q) --- */
+{q:"What is the IT Shop in One Identity Manager?",
+ options:["A marketplace to purchase 1IM licences","A self-service portal where users request access entitlements via a shopping-cart workflow","The admin console for managing service accounts","A connector for ServiceNow ITSM integration"],
+ answer:1,domain:"IT Shop"},
+{q:"Which table stores IT Shop service items (the catalogue entries users request)?",
+ options:["PersonWantsOrg","BaseTree","AccProduct","JobQueueInfo"],
+ answer:2,domain:"IT Shop"},
+{q:"What does a PWO (PersonWantsOrg) record represent?",
+ options:["A person's department assignment","A single IT Shop access request and its approval state","A provisioned AD group membership","An attestation decision"],
+ answer:1,domain:"IT Shop"},
+{q:"If an IT Shop request is stuck in 'Pending', what should you check first?",
+ options:["Whether the Job Server service is running","Whether an approver is defined on the approval policy and has a valid manager (UID_PersonHead)","Whether the AD connector sync is enabled","Whether the Person's EntryDate has passed"],
+ answer:1,domain:"IT Shop"},
+{q:"Which column on PersonWantsOrg tracks the current state of an approval workflow?",
+ options:["IsApproved","PWODecisionType","OrderState","UID_Org"],
+ answer:2,domain:"IT Shop"},
+/* --- ATTESTATION & COMPLIANCE (~5q) --- */
+{q:"What is the purpose of an Attestation Campaign in 1IM?",
+ options:["To synchronise AD accounts on a schedule","To have human certifiers periodically review and approve or deny existing access","To run automated SoD conflict detection","To provision birthright access for new joiners"],
+ answer:1,domain:"Attestation"},
+{q:"What happens immediately when a certifier clicks Deny in an attestation campaign?",
+ options:["A report is generated but no action is taken","The entitlement is flagged for manual removal next quarter","1IM queues a revocation process chain that removes the entitlement via the Job Server","The person is notified to self-remediate within 30 days"],
+ answer:2,domain:"Attestation"},
+{q:"Which table stores individual attestation decisions in the 1IM database?",
+ options:["PersonWantsOrg","BaseTree","AttestationCase","JobQueueInfo"],
+ answer:2,domain:"Attestation"},
+{q:"What does the Risk Index on a Person record represent?",
+ options:["The number of open IT Shop requests","A 0–1 score reflecting the cumulative risk of the person's held permissions","The person's days until ExitDate","The count of failed DBQueue entries for that person"],
+ answer:1,domain:"Attestation"},
+{q:"Which SoD enforcement option allows the conflicting access but requires approval?",
+ options:["Hard block","Soft warning","Allow with approval","Silent allow"],
+ answer:2,domain:"Attestation"}
+];
+
+function startExam(){
+  document.getElementById('exam-start').classList.remove('active');
+  document.getElementById('exam-body').classList.add('active');
+  answers = new Array(totalQ).fill(null);
+  currentQ = 0; examStarted = true;
+  var remaining = timeLimit;
+  timerInterval = setInterval(function(){
+    remaining--;
+    var m = Math.floor(remaining/60), s = remaining%60;
+    var td = document.getElementById('timerDisplay');
+    td.textContent = m+':'+(s<10?'0':'')+s;
+    if(remaining <= 300) td.classList.add('warn');
+    if(remaining <= 0){ clearInterval(timerInterval); submitExam(); }
+  }, 1000);
+  renderQuestion(0);
+}
+
+function renderQuestion(i){
+  var q = questions[i];
+  var letters = ['A','B','C','D'];
+  var opts = q.options.map(function(o,idx){
+    var sel = answers[i]===idx ? ' selected':'';
+    return '<div class="exam-opt'+sel+'" onclick="selectOpt('+i+','+idx+')">'+
+      '<span class="opt-letter">'+letters[idx]+'</span>'+o+'</div>';
+  }).join('');
+  document.getElementById('questionContainer').innerHTML =
+    '<div class="exam-q-card"><div class="q-num">Question '+(i+1)+' of '+totalQ+
+    ' &mdash; '+q.domain+'</div><div class="q-text">'+q.q+'</div>'+opts+'</div>';
+  document.getElementById('examProgress').innerHTML =
+    'Question '+(i+1)+' of '+totalQ+
+    '<div class="progress-bar-wrap" style="width:200px;margin-top:4px">'+
+    '<div class="progress-bar" id="examProgressBar" style="width:'+Math.round((i+1)/totalQ*100)+'%"></div></div>';
+  document.getElementById('prevBtn').disabled = (i===0);
+  var isLast = (i===totalQ-1);
+  document.getElementById('nextBtn').style.display = isLast?'none':'inline-flex';
+  document.getElementById('submitBtn').style.display = isLast?'inline-flex':'none';
+}
+
+function selectOpt(qi,oi){
+  answers[qi]=oi;
+  document.querySelectorAll('.exam-opt').forEach(function(el,idx){
+    el.classList.toggle('selected', idx===oi);
+  });
+}
+
+function navigate(dir){
+  currentQ += dir;
+  if(currentQ<0) currentQ=0;
+  if(currentQ>=totalQ) currentQ=totalQ-1;
+  renderQuestion(currentQ);
+}
+
+function submitExam(){
+  clearInterval(timerInterval);
+  document.getElementById('exam-body').classList.remove('active');
+  document.getElementById('exam-score').classList.add('active');
+  showScore();
+}
+
+function showScore(){
+  var correct=0, domMap={};
+  questions.forEach(function(q,i){
+    var d=q.domain;
+    if(!domMap[d]) domMap[d]={c:0,t:0};
+    domMap[d].t++;
+    if(answers[i]===q.answer){ correct++; domMap[d].c++; }
+  });
+  var pct=Math.round(correct/totalQ*100);
+  var pass=pct>=70;
+  var bars=Object.keys(domMap).map(function(d){
+    var dp=Math.round(domMap[d].c/domMap[d].t*100);
+    return '<div class="domain-bar"><div class="domain-bar-label"><span>'+d+'</span><span>'+
+      domMap[d].c+'/'+domMap[d].t+' ('+dp+'%)</span></div>'+
+      '<div class="progress-bar-wrap"><div class="progress-bar" style="width:'+dp+'%;background:'+(dp>=70?'var(--success)':'var(--danger)')+'"></div></div></div>';
+  }).join('');
+  var letters=['A','B','C','D'];
+  var review=questions.map(function(q,i){
+    var ua=answers[i]; var ca=q.answer; var ok=(ua===ca);
+    var opts=q.options.map(function(o,idx){
+      var bg=''; var icon='';
+      if(idx===ca){ bg='background:#f0fdf4;border-color:#22c55e;'; icon='✅ '; }
+      else if(idx===ua && !ok){ bg='background:#fef2f2;border-color:#ef4444;'; icon='❌ '; }
+      return '<div style="padding:8px 12px;border:1.5px solid var(--border);border-radius:6px;margin:4px 0;font-size:.85rem;'+bg+'">'+
+        '<strong>'+letters[idx]+'.</strong> '+icon+o+'</div>';
+    }).join('');
+    var badge=ok
+      ? '<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:4px;font-size:.75rem;font-weight:700">Correct</span>'
+      : '<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:4px;font-size:.75rem;font-weight:700">Incorrect — correct: '+letters[ca]+'</span>';
+    return '<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:12px;text-align:left">'+
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">'+
+      '<span style="font-size:.75rem;font-weight:700;color:var(--brand-primary);text-transform:uppercase">Q'+(i+1)+' · '+q.domain+'</span>'+badge+'</div>'+
+      '<p style="font-weight:600;font-size:.92rem;margin-bottom:10px">'+q.q+'</p>'+opts+'</div>';
+  }).join('');
+  document.getElementById('score-summary').innerHTML =
+    '<h2 style="margin-bottom:24px">'+(pass?'🎉 Pass!':'❌ Not yet — keep studying!')+'</h2>'+
+    '<div class="score-circle"><span class="pct">'+pct+'%</span><span class="lbl">'+correct+'/'+totalQ+' correct</span></div>'+
+    '<p style="margin-bottom:24px;color:var(--text-muted)">Pass mark: 70% &nbsp;|&nbsp; Your score: '+pct+'%</p>'+
+    '<h3 style="margin-bottom:12px">Domain Breakdown</h3>'+bars+
+    '<div style="margin-top:28px;margin-bottom:36px"><button onclick="location.reload()" class="btn btn-outline" style="margin-right:12px">Retake Exam</button>'+
+    '<a href="certification.html" class="btn btn-primary">Certification Info →</a></div>'+
+    '<h3 style="margin-bottom:16px;text-align:left">Review All Answers</h3>'+review;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step1"/>
+  <title>Step 1 — Architecture | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+
+<div class="container">
+  <div class="page-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-nav">
+        <h4>All Steps</h4>
+        <a href="step1.html" class="active">01 · Architecture</a>
+        <a href="step2.html">02 · Installation</a>
+        <a href="step3.html">03 · Data Model</a>
+        <a href="step4.html">04 · Identity Lifecycle</a>
+        <a href="step5.html">05 · Sync Editor</a>
+        <a href="step6.html">06 · Designer</a>
+        <a href="step7.html">07 · Role Model</a>
+        <a href="step8.html">08 · IT Shop</a>
+        <a href="step9.html">09 · Attestation</a>
+        <a href="step10.html">10 · Troubleshooting</a>
+      </div>
+      <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                  border-radius:var(--radius);padding:16px">
+        <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+        <div id="globalProgress">
+          <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+          <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a><span>›</span>
+        <span>Step 1 — Architecture</span>
+      </div>
+
+      <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">
+        Step 01 — Architecture &amp; Platform Overview
+      </h1>
+      <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+        <span class="tag tag-green">Beginner</span>
+        <span class="tag tag-blue">~45 min</span>
+        <span class="tag tag-purple">Theory + Quiz</span>
+      </div>
+
+      <div class="toc">
+        <h4>Contents</h4>
+        <ol>
+          <li><a href="#overview">What is One Identity Manager?</a></li>
+          <li><a href="#components">Core Components</a></li>
+          <li><a href="#flow">Data &amp; Process Flow</a></li>
+          <li><a href="#ports">Ports &amp; Communication</a></li>
+          <li><a href="#quiz">Quiz</a></li>
+        </ol>
+      </div>
+
+      <!-- 1 Overview -->
+      <h2 id="overview" style="margin:32px 0 12px;color:var(--brand-dark)">1. What is One Identity Manager?</h2>
+      <p>One Identity Manager (1IM) is an enterprise <strong>Identity Governance &amp; Administration (IGA)</strong>
+         platform by Quest / One Identity. It automates the full identity lifecycle — provisioning, de-provisioning,
+         access requests, access reviews, SoD compliance, and reporting — across all connected target systems.</p>
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div>1IM competes with SailPoint, Saviynt, and Omada. It is particularly strong in SAP environments
+        and large Windows/Active Directory estates due to its native connectors and customisation depth.</div>
+      </div>
+
+      <!-- 2 Components -->
+      <h2 id="components" style="margin:32px 0 12px;color:var(--brand-dark)">2. Core Components</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Component</th><th>Role</th><th>Technology</th></tr></thead>
+        <tbody>
+          <tr><td><strong>SQL Server Database</strong></td>
+              <td>Central store for all identity data, config, and the DBQueue automation table</td>
+              <td>MS SQL 2016–2022</td></tr>
+          <tr><td><strong>Job Server</strong></td>
+              <td>Windows service that polls DBQueue and executes process steps, sync workflows, emails</td>
+              <td>.NET / Windows Service</td></tr>
+          <tr><td><strong>Application Server</strong></td>
+              <td>REST/SOAP middle-tier; bridges web clients to the SQL database securely</td>
+              <td>IIS / .NET</td></tr>
+          <tr><td><strong>Manager (fat client)</strong></td>
+              <td>Desktop admin GUI — browse objects, configure org, run sync, audit</td>
+              <td>WinForms / .NET</td></tr>
+          <tr><td><strong>Designer</strong></td>
+              <td>Configuration IDE — process chains, scripts, schema customisation, forms</td>
+              <td>WinForms / .NET</td></tr>
+          <tr><td><strong>Web Portal</strong></td>
+              <td>Self-service browser UI for IT Shop requests, attestation, profile management</td>
+              <td>Angular (TypeScript)</td></tr>
+          <tr><td><strong>Synchronization Editor</strong></td>
+              <td>GUI tool to build connector projects between 1IM and target systems</td>
+              <td>WinForms / .NET</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- 3 Flow -->
+      <h2 id="flow" style="margin:32px 0 12px;color:var(--brand-dark)">3. Data &amp; Process Flow</h2>
+      <p>Everything in 1IM is driven by the <strong>DBQueue</strong> table in SQL Server:</p>
+      <div class="code-block"><span class="cmt">-- Simplified flow diagram (text)</span>
+
+  [User action / schedule / sync event]
+         │
+         ▼
+  ┌──────────────────┐
+  │  SQL DBQueue     │  ← Process steps are written here
+  └──────────────────┘
+         │  Job Server polls every few seconds
+         ▼
+  ┌──────────────────┐
+  │   Job Server     │  ← Executes process steps (provision, notify, sync)
+  └──────────────────┘
+         │
+         ▼
+  [Target System]  e.g. Active Directory, SAP, Azure AD</div>
+
+      <div class="alert alert-warn">
+        <span class="alert-icon">⚠️</span>
+        <div><strong>Key insight:</strong> The Job Server is stateless — it only reads the DBQueue.
+        This means you can run multiple Job Servers for load balancing and high availability.</div>
+      </div>
+
+      <!-- 4 Ports -->
+      <h2 id="ports" style="margin:32px 0 12px;color:var(--brand-dark)">4. Ports &amp; Communication</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Port</th><th>Protocol</th><th>Used By</th></tr></thead>
+        <tbody>
+          <tr><td>1433</td><td>TCP</td><td>SQL Server (default)</td></tr>
+          <tr><td>1880</td><td>HTTP/S</td><td>Job Server HTTP endpoint</td></tr>
+          <tr><td>8182</td><td>HTTP/S</td><td>Application Server (default)</td></tr>
+          <tr><td>443 / 80</td><td>HTTPS</td><td>Web Portal (IIS)</td></tr>
+          <tr><td>389 / 636</td><td>LDAP/S</td><td>Active Directory connector</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- QUIZ -->
+      <h2 id="quiz" style="margin:32px 0 12px;color:var(--brand-dark)">5. Quiz — Check Your Knowledge</h2>
+      <div id="quizStep1"></div>
+
+      <!-- Navigation -->
+      <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+        <span></span>
+        <a href="step2.html" class="btn btn-primary">Next: Step 2 — Installation →</a>
+      </div>
+
+      <!-- Break Timer -->
+      <div class="break-timer" id="breakTimer1" data-seconds="180"></div>
+
+    </main>
+  </div><!-- .page-layout -->
+</div><!-- .container -->
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Official Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep1', [
+  { q: "Which component in 1IM polls the DBQueue table and executes process steps?",
+    options: ["Application Server","Job Server","Manager Client","Web Portal"],
+    answer: 1,
+    explanation: "The Job Server is a Windows service that continuously polls the DBQueue table and executes process steps — provisioning, notifications, sync workflows, etc." },
+  { q: "Which SQL table drives all automation in One Identity Manager?",
+    options: ["Person","ADSAccount","JobQueueInfo","BaseTree"],
+    answer: 2,
+    explanation: "JobQueueInfo is the DBQueue table. Every object change raises an entry here; the Job Server reads and executes these entries as process steps." },
+  { q: "In what order should 1IM components be installed?",
+    options: ["Web Portal → SQL DB → Job Server → App Server","SQL DB → Job Server → App Server → Web Portal","App Server → SQL DB → Web Portal → Job Server","Job Server → SQL DB → App Server → Web Portal"],
+    answer: 1,
+    explanation: "The database must exist first so all other components can connect to it. Job Server and App Server follow, then the Web Portal last." },
+  { q: "Which 1IM component is the configuration IDE for process chains and scripts?",
+    options: ["Manager","Synchronisation Editor","Designer","Web Portal"],
+    answer: 2,
+    explanation: "Designer is the IDE where admins create and modify process chains, VB.Net scripts, mail templates, and schema extensions." },
+  { q: "What is the minimum recommended RAM for a 1IM all-in-one lab installation?",
+    options: ["4 GB","8 GB","16 GB","32 GB"],
+    answer: 2,
+    explanation: "16 GB RAM is the minimum for running SQL Server, Job Server, App Server, and Web Portal on a single machine comfortably." },
+  { q: "One Identity Manager's Web Portal is built with which frontend technology (v9.x)?",
+    options: ["React","Vue.js","Angular (TypeScript)","Blazor"],
+    answer: 2,
+    explanation: "Since v8.1 the Web Portal source (IdentityManager.Imx on GitHub) is Angular / TypeScript, replacing the legacy ASP.NET Web Designer approach." },
+  { q: "What is the primary database engine supported by One Identity Manager?",
+    options: ["Oracle DB","PostgreSQL","Microsoft SQL Server","MySQL"],
+    answer: 2,
+    explanation: "Microsoft SQL Server (2016–2022) is the only supported database backend for One Identity Manager." },
+  { q: "What is the default port for the 1IM Application Server REST API?",
+    options: ["80","443","8182","1433"],
+    answer: 2,
+    explanation: "Port 8182 is the default HTTP port for the One Identity Manager Application Server (middle-tier REST/SOAP service)." }
+]);
+document.querySelector('a[href="step2.html"]').addEventListener('click', function(e){
+  e.preventDefault();
+  IDAM.saveProgress('step1', 100);
+  IDAM.startBreak('breakTimer1', function(){ window.location.href='step2.html'; });
+});
+</script>
+</body>
+</html>

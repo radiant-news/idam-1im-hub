@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Cheat Sheet | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    @media print { .navbar,.no-print,footer,#scrollTop,#darkToggle { display:none!important; }
+      body { background:#fff; } .container { padding:0; } }
+    .cs-section { margin-bottom:36px; }
+    .cs-section h2 { font-size:1.1rem; color:var(--brand-dark); margin-bottom:10px;
+      padding:8px 14px; background:var(--brand-primary); color:#fff; border-radius:6px; }
+    code { background:var(--bg-page); padding:2px 6px; border-radius:4px;
+      font-size:.82rem; color:var(--brand-dark); font-family:Consolas,monospace; }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html">Certification</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="mock-exam.html">Mock Exam</a>
+    <a href="cheatsheet.html" class="active">Cheat Sheet</a>
+  </div>
+</div></nav>
+
+<div style="background:var(--brand-primary);color:#fff;padding:36px 24px;text-align:center">
+  <h1 style="font-size:1.9rem;margin-bottom:6px">1IM Quick Reference Cheat Sheet</h1>
+  <p style="opacity:.9;margin:0 auto 16px;max-width:560px">Key tables, VB.Net API, SQL queries and log paths — all in one page.</p>
+  <button onclick="window.print()" class="btn btn-secondary no-print" style="font-size:.85rem;padding:8px 20px">🖨 Print / Save PDF</button>
+</div>
+
+<div class="container" style="padding:36px 24px">
+
+  <!-- 1. Key DB Tables -->
+  <div class="cs-section">
+    <h2>1 — Key Database Tables</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Table</th><th>Purpose</th><th>Key Columns</th></tr></thead>
+      <tbody>
+        <tr><td><code>Person</code></td><td>Central identity object</td><td>UID_Person, FirstName, LastName, CentralAccount, IsInActive, EntryDate, ExitDate, UID_Department, UID_PersonHead</td></tr>
+        <tr><td><code>ADSAccount</code></td><td>Active Directory accounts</td><td>UID_ADSAccount, SAMAccountName, DistinguishedName, UID_Person, IsDisabled</td></tr>
+        <tr><td><code>JobQueueInfo</code></td><td>DBQueue — all automation tasks</td><td>UID_Job, TaskName, State (0=pending,1=running,2=stuck/failed), ErrorMessage, CreateDate</td></tr>
+        <tr><td><code>BaseTree</code></td><td>All role types (Business, App, IT Shop)</td><td>UID_Org, Ident_Org, ObjectType, UID_OrgParent, Description</td></tr>
+        <tr><td><code>AccProduct</code></td><td>IT Shop service items</td><td>UID_AccProduct, Ident_AccProduct, UID_OrgShelf, IsForITShop</td></tr>
+        <tr><td><code>PersonWantsOrg</code></td><td>IT Shop requests (PWO)</td><td>UID_PersonWantsOrg, UID_Person, UID_Org, OrderState, PWODecisionType</td></tr>
+        <tr><td><code>UNSAccountB</code></td><td>Generic target system accounts</td><td>UID_UNSAccountB, DisplayName, UID_UNSRootB, UID_Person</td></tr>
+        <tr><td><code>AttestationCase</code></td><td>Attestation decisions</td><td>UID_AttestationCase, UID_Policy, IsApproved, IsDenied, UID_PersonHead</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 2. VB.Net API -->
+  <div class="cs-section">
+    <h2>2 — VB.Net Scripting API Quick Reference</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Object / Method</th><th>Use</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td><code>Value("Col")</code></td><td>Read current object column</td><td><code>Value("CentralAccount")</code></td></tr>
+        <tr><td><code>Conn.LogInfo(msg)</code></td><td>Write to Job Server log</td><td><code>Conn.LogInfo("User: " &amp; Value("CentralAccount"))</code></td></tr>
+        <tr><td><code>Session.Source().GetObject(type, uid)</code></td><td>Load a single related object</td><td><code>Session.Source().GetObject("Person", Value("UID_Person"))</code></td></tr>
+        <tr><td><code>Session.Source().GetCollection(type, where)</code></td><td>Load multiple objects</td><td><code>Session.Source().GetCollection("ADSAccount","UID_Person='"&amp;uid&amp;"'")</code></td></tr>
+        <tr><td><code>IsNullOrEmpty(val)</code></td><td>Null/empty guard before FK lookup</td><td><code>If Not IsNullOrEmpty(Value("UID_PersonHead")) Then</code></td></tr>
+        <tr><td><code>IUnitOfWork</code></td><td>Batch save multiple changes</td><td><code>Dim uow = Session.Source().CreateUnitOfWork()</code></td></tr>
+        <tr><td><code>obj.GetValue("Col").ToString()</code></td><td>Read value from loaded object</td><td><code>mgr.GetValue("CentralAccount").ToString()</code></td></tr>
+        <tr><td><code>obj.PutValue("Col", val)</code></td><td>Set value on loaded object</td><td><code>obj.PutValue("IsDisabled", True)</code></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 3. Common SQL Queries -->
+  <div class="cs-section">
+    <h2>3 — Common Diagnostic SQL Queries</h2>
+    <div class="code-block"><span class="cmt">-- Find stuck DBQueue entries</span>
+<span class="kw">SELECT</span> UID_Job, TaskName, State, ErrorMessage, CreateDate
+<span class="kw">FROM</span> JobQueueInfo <span class="kw">WHERE</span> State = 2 <span class="kw">ORDER BY</span> CreateDate <span class="kw">DESC</span>;
+
+<span class="cmt">-- Find a person by display name</span>
+<span class="kw">SELECT</span> UID_Person, FirstName, LastName, CentralAccount, IsInActive
+<span class="kw">FROM</span> Person <span class="kw">WHERE</span> LastName <span class="kw">LIKE</span> <span class="str">'%Smith%'</span>;
+
+<span class="cmt">-- Check AD accounts for a person</span>
+<span class="kw">SELECT</span> SAMAccountName, IsDisabled, DistinguishedName
+<span class="kw">FROM</span> ADSAccount <span class="kw">WHERE</span> UID_Person = <span class="str">'&lt;UID_Person GUID&gt;'</span>;
+
+<span class="cmt">-- View last 10 sync runs</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
+<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;</div>
+  </div>
+
+  <!-- 4. Log Paths -->
+  <div class="cs-section">
+    <h2>4 — Log File Locations</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Log Type</th><th>Location</th></tr></thead>
+      <tbody>
+        <tr><td>Job Server log</td><td><code>%ProgramData%\One Identity\One Identity Manager\Log\</code></td></tr>
+        <tr><td>Sync history</td><td>Manager → Target Systems → &lt;System&gt; → Synchronisation History</td></tr>
+        <tr><td>DBQueue errors</td><td><code>SELECT ErrorMessage FROM JobQueueInfo WHERE State=2</code></td></tr>
+        <tr><td>App Server / API</td><td>IIS logs + Windows Event Viewer → Application</td></tr>
+        <tr><td>Designer compile log</td><td>Designer → View → Output window</td></tr>
+        <tr><td>Web Portal errors</td><td>Browser DevTools Console + <code>appconfig.json</code> API URL</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-info" style="margin-top:12px">
+      <span class="alert-icon">💡</span>
+      <div>Use the free <strong>LogInsights</strong> tool to parse and search Job Server logs visually:
+      <a href="https://github.com/OneIdentity/IdentityManager.LogInsights" target="_blank">github.com/OneIdentity/IdentityManager.LogInsights</a></div>
+    </div>
+  </div>
+
+  <!-- 5. Pro Tips -->
+  <div class="cs-section">
+    <h2>5 — Pro Tips &amp; Common Gotchas</h2>
+    <div class="grid-2" style="gap:12px">
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">🔄</span>
+        <div><strong>Delta vs Full Sync</strong> — Always run delta for scheduled jobs (every 15–30 min). Full sync only weekly or after bulk imports. Full sync on large directories is expensive.</div>
+      </div>
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">⏱</span>
+        <div><strong>EntryDate / ExitDate</strong> — Provisioning won't fire until <code>EntryDate</code> is today or in the past. Leaver disables at <code>ExitDate</code>. Always check these first when JML isn't working.</div>
+      </div>
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">🔑</span>
+        <div><strong>Account Definition scope</strong> — An AD account is only provisioned if an Account Definition is assigned to the Person's org unit (or inherited). No Account Definition = no account, silently.</div>
+      </div>
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">🐛</span>
+        <div><strong>Script null safety</strong> — Always guard with <code>IsNullOrEmpty()</code> before calling <code>GetObject()</code>. Null reference exceptions in VB.Net scripts silently fail the process step and re-queue it.</div>
+      </div>
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">📋</span>
+        <div><strong>Designer compile scope</strong> — After changing a process chain, you must compile <em>and</em> deploy. Saving locally without compiling/deploying means the Job Server runs the old version.</div>
+      </div>
+      <div class="alert alert-info" style="align-items:flex-start">
+        <span class="alert-icon">🏪</span>
+        <div><strong>IT Shop stuck requests</strong> — Check the PWO record's approval history tab. Most stalls are: missing approver, missing <code>UID_PersonHead</code> on the approver, or approver email not configured.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin-top:32px" class="no-print">
+    <a href="faq.html" class="btn btn-outline" style="margin-right:12px">← FAQ</a>
+    <a href="mock-exam.html" class="btn btn-primary">Mock Exam →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

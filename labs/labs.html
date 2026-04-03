@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Labs | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    .lab-card { background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:24px; border-left:4px solid var(--brand-primary); }
+    .lab-card.intermediate { border-left-color: var(--warn); }
+    .lab-card.advanced     { border-left-color: var(--danger); }
+    .lab-meta { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+    .lab-meta h3 { flex:1; font-size:1.1rem; color:var(--brand-dark); margin:0; }
+    .lab-objectives { margin:12px 0 12px 20px; font-size:.9rem; line-height:1.9; color:var(--text-muted); }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="labs.html" class="active">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+
+<div style="background:var(--brand-primary);color:#fff;padding:48px 24px;text-align:center">
+  <h1 style="font-size:2rem;margin-bottom:8px">Hands-On Labs</h1>
+  <p style="opacity:.9;max-width:600px;margin:0 auto">
+    Six practical exercises to reinforce learning. Each lab maps to curriculum steps
+    and gives you real experience configuring One Identity Manager.
+  </p>
+</div>
+
+<div class="container" style="padding:48px 24px">
+
+  <!-- Environment Setup -->
+  <h2 style="color:var(--brand-dark);margin-bottom:16px">Lab Environment Setup</h2>
+  <div class="grid-2" style="margin-bottom:32px">
+    <div class="card">
+      <div class="card-icon">💻</div>
+      <h3>Option A — Self-Hosted (Recommended)</h3>
+      <p>Install 1IM on your own Windows Server. Full control, best for learning.</p>
+      <ul style="margin:12px 0 12px 20px;font-size:.88rem;line-height:2;color:var(--text-muted)">
+        <li>Windows Server 2019/2022 (VM or bare metal)</li>
+        <li>SQL Server 2022 Developer Edition (free)</li>
+        <li>16 GB RAM minimum recommended</li>
+        <li>90-day 1IM trial from support.oneidentity.com</li>
+      </ul>
+      <a href="https://support.oneidentity.com/one-identity-manager" target="_blank"
+         class="btn btn-outline btn-sm">Download Trial ↗</a>
+    </div>
+    <div class="card">
+      <div class="card-icon">🐳</div>
+      <h3>Option B — Docker / Container Lab</h3>
+      <p>Use the official Dockerfiles repo to spin up a containerised 1IM environment faster.</p>
+      <ul style="margin:12px 0 12px 20px;font-size:.88rem;line-height:2;color:var(--text-muted)">
+        <li>Docker Desktop on Windows or Linux</li>
+        <li>Official Dockerfiles from GitHub</li>
+        <li>Lower resource overhead than full VM install</li>
+        <li>Good for component-level testing</li>
+      </ul>
+      <a href="https://github.com/OneIdentity/IdentityManager.Dockerfiles" target="_blank"
+         class="btn btn-outline btn-sm">GitHub ↗</a>
+    </div>
+  </div>
+
+  <div class="alert alert-info" style="margin-bottom:40px">
+    <span class="alert-icon">🌐</span>
+    <div><strong>No install option:</strong> Use the
+    <a href="https://www.oneidentity.com/virtual-lab/" target="_blank">One Identity Virtual Lab</a>
+    for a pre-configured browser-based environment — no local installation required.</div>
+  </div>
+
+  <!-- Lab 1 -->
+  <h2 style="color:var(--brand-dark);margin-bottom:20px;font-size:1.4rem">Lab Exercises</h2>
+  <div style="display:flex;flex-direction:column;gap:20px">
+
+    <div class="lab-card">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">🔌</span>
+        <h3>Lab 1 — Configure Your First AD Synchronisation</h3>
+        <span class="tag tag-green">Beginner</span>
+        <span class="tag tag-blue">~45 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Create a Synchronization Project to connect 1IM to an Active Directory domain and run your first full sync.</p>
+      <ul class="lab-objectives">
+        <li>Open Synchronization Editor and create a new AD connector project</li>
+        <li>Configure domain connection (LDAP, base DN, service account)</li>
+        <li>Set up object matching: sAMAccountName ↔ ADSAccount.SAMAccountName</li>
+        <li>Run a full synchronisation and verify results in Manager</li>
+        <li>Check sync log for any mapping errors</li>
+      </ul>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">👤</span>
+        <h3>Lab 2 — Create a Person and Provision an AD Account</h3>
+        <span class="tag tag-green">Beginner</span>
+        <span class="tag tag-blue">~30 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Manually create a Person record and watch 1IM automatically provision an AD account based on account definition rules.</p>
+      <ul class="lab-objectives">
+        <li>Create a new Person in Manager (FirstName, LastName, CentralAccount, Department)</li>
+        <li>Assign an Account Definition to the person's org unit</li>
+        <li>Set EntryDate to today — trigger the joiner process</li>
+        <li>Wait for Job Server to process DBQueue — verify AD account created</li>
+        <li>Change IsInActive = 1 — verify AD account disabled</li>
+      </ul>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card intermediate">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">🛒</span>
+        <h3>Lab 3 — Create an IT Shop Service Item with Approval</h3>
+        <span class="tag tag-amber">Intermediate</span>
+        <span class="tag tag-blue">~50 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Build a complete IT Shop workflow: create a service item, configure manager approval, and test a full request-to-provision cycle.</p>
+      <ul class="lab-objectives">
+        <li>Create a Service Item (AccProduct) linked to an AD group</li>
+        <li>Assign it to a Shelf inside a Shop in Manager</li>
+        <li>Configure an approval policy: "Manager must approve"</li>
+        <li>Log in to the Web Portal as a test user and request the item</li>
+        <li>Approve the request as the manager and verify AD group membership</li>
+      </ul>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card intermediate">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">🎭</span>
+        <h3>Lab 4 — Business Role with Dynamic Membership</h3>
+        <span class="tag tag-amber">Intermediate</span>
+        <span class="tag tag-blue">~40 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Create a Business Role with a dynamic membership condition and verify that 1IM automatically assigns it to matching identities.</p>
+      <ul class="lab-objectives">
+        <li>Create a Business Role "Finance Staff" in Manager</li>
+        <li>Add a dynamic membership condition: Department = Finance AND IsInActive = 0</li>
+        <li>Attach an AD group as an entitlement on the Business Role</li>
+        <li>Run "Recalculate role memberships" scheduled task manually</li>
+        <li>Verify all Finance Department persons now have the AD group</li>
+      </ul>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card advanced">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">✅</span>
+        <h3>Lab 5 — Run an Attestation Campaign</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~45 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Configure and run an attestation campaign where managers certify their direct reports' access — then verify revocation on denial.</p>
+      <ul class="lab-objectives">
+        <li>Create an Attestation Policy: "User Access — Manager certifies direct reports"</li>
+        <li>Set scope to a specific Department or AD group</li>
+        <li>Launch the campaign and verify attestation cases are created</li>
+        <li>Log in as a manager in Web Portal and certify (Approve/Deny) cases</li>
+        <li>Deny one access entry — verify it is automatically revoked in the target</li>
+      </ul>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card advanced">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">⚙️</span>
+        <h3>Lab 6 — Write a VB.Net Script in Designer</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~60 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Write a VB.Net script in Designer that fires on a Person Update event and logs the changed fields to the Job Server log.</p>
+      <ul class="lab-objectives">
+        <li>Open Designer → Script Editor — create a new VB.Net script</li>
+        <li>Use <code>Value("CentralAccount")</code> and <code>Conn.LogInfo()</code> to log person details</li>
+        <li>Attach the script to a Process Step on the Person table's Update event</li>
+        <li>Compile and deploy the configuration from Designer</li>
+        <li>Update a Person in Manager — verify log entry appears in Job Server log</li>
+        <li>View the log using LogInsights tool from GitHub</li>
+      </ul>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+        <a href="https://github.com/OneIdentity/IdentityManager.LogInsights" target="_blank" class="btn btn-outline btn-sm">LogInsights ↗</a>
+      </div>
+    </div>
+
+    <!-- Lab 7 -->
+    <div class="lab-card" style="border-left:4px solid var(--brand-primary)">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+        <span style="font-size:1.6rem">🔍</span>
+        <h3>Lab 7 — Debug a Stuck DBQueue Entry</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~45 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Identify and resolve a stuck entry in the DBQueue (JobQueueInfo table). Use SQL queries and Job Server logs to diagnose why a process step is failing and re-queuing.</p>
+      <ul class="lab-objectives">
+        <li>Run <code>SELECT TOP 20 * FROM JobQueueInfo WHERE State=2 ORDER BY CreateDate DESC</code> to find stuck entries</li>
+        <li>Read the <code>ErrorMessage</code> column to identify the failing process step and root cause</li>
+        <li>Cross-reference the <code>TaskName</code> with the process definition in Designer → Process Orchestration</li>
+        <li>Open <code>%ProgramData%\One Identity\One Identity Manager\Log\</code> and search for the matching error using LogInsights</li>
+        <li>Fix the underlying cause (e.g. missing service account permission, null reference, incorrect base DN)</li>
+        <li>Restart the One Identity Manager Job Service in <code>services.msc</code> and verify stuck entries clear</li>
+      </ul>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:12px 0;font-size:.82rem;font-family:monospace;color:var(--brand-dark)">
+        -- Find stuck entries (State 2 = error / re-queuing)<br>
+        SELECT TOP 20 TaskName, ErrorMessage, RetryCount, CreateDate<br>
+        FROM JobQueueInfo<br>
+        WHERE State = 2<br>
+        ORDER BY CreateDate DESC;<br><br>
+        -- Check overall queue health<br>
+        SELECT State, COUNT(*) AS Cnt FROM JobQueueInfo GROUP BY State;
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+        <a href="https://github.com/OneIdentity/IdentityManager.LogInsights" target="_blank" class="btn btn-outline btn-sm">LogInsights ↗</a>
+      </div>
+    </div>
+
+  </div><!-- labs list -->
+
+  <div style="text-align:center;margin-top:48px">
+    <a href="../steps/step1.html" class="btn btn-outline" style="margin-right:12px">← Back to Curriculum</a>
+    <a href="../resources/certification.html" class="btn btn-primary">OI-CPI Cert Guide →</a>
+  </div>
+
+</div><!-- .container -->
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

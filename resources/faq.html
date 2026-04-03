@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>FAQ | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    details { background:var(--bg-card); border:1px solid var(--border);
+      border-radius:var(--radius); margin-bottom:12px; overflow:hidden; }
+    summary { padding:16px 20px; font-weight:700; font-size:.95rem;
+      cursor:pointer; color:var(--brand-dark); list-style:none;
+      display:flex; justify-content:space-between; align-items:center; }
+    summary::-webkit-details-marker { display:none; }
+    summary::after { content:'＋'; font-size:1.1rem; color:var(--brand-primary); }
+    details[open] summary::after { content:'－'; }
+    details[open] summary { border-bottom:1px solid var(--border); }
+    .faq-body { padding:16px 20px; font-size:.9rem; color:var(--text-muted); line-height:1.8; }
+    .faq-body code { background:var(--bg-page); padding:2px 6px; border-radius:4px;
+      font-size:.85rem; color:var(--brand-dark); }
+    .faq-cat { font-size:1.2rem; font-weight:800; color:var(--brand-primary);
+      margin:32px 0 12px; border-bottom:2px solid var(--brand-primary); padding-bottom:4px; }
+  </style>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="certification.html">Certification</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="mock-exam.html">Mock Exam</a>
+    <a href="faq.html" class="active">FAQ</a>
+  </div>
+</div></nav>
+
+<div style="background:var(--brand-primary);color:#fff;padding:40px 24px;text-align:center">
+  <h1 style="font-size:2rem;margin-bottom:6px">Frequently Asked Questions</h1>
+  <p style="opacity:.9;max-width:580px;margin:0 auto">Common 1IM questions answered clearly and concisely.</p>
+</div>
+
+<div class="container" style="padding:40px 24px;max-width:860px">
+
+  <div class="faq-cat">Synchronisation &amp; Connectors</div>
+
+  <details>
+    <summary>Why isn't my AD sync bringing any objects into 1IM?</summary>
+    <div class="faq-body">Check these in order: (1) The Job Server service is running. (2) The sync project is enabled and the schedule is active. (3) The service account has read rights on the AD OU. (4) The base DN in the connector matches the target OU. Check the sync log in Manager → Target Systems → Synchronisation History for the exact error.</div>
+  </details>
+
+  <details>
+    <summary>What is the difference between provisioning and reconciliation?</summary>
+    <div class="faq-body"><strong>Provisioning</strong> pushes changes from 1IM out to the target system (1IM → AD). <strong>Reconciliation</strong> reads data from the target back into 1IM (AD → 1IM). Both directions are configured in the Synchronisation Editor mapping rules.</div>
+  </details>
+
+  <details>
+    <summary>When should I use delta sync vs full sync?</summary>
+    <div class="faq-body">Use <strong>delta sync</strong> for frequent runs (e.g. every 15–30 minutes) — it only processes changed objects and is fast. Use <strong>full sync</strong> weekly or after large bulk changes to ensure nothing was missed. Never run full sync hourly — it is expensive on large directories.</div>
+  </details>
+
+  <div class="faq-cat">Identity Lifecycle &amp; Provisioning</div>
+
+  <details>
+    <summary>I created a Person but no AD account was provisioned — why?</summary>
+    <div class="faq-body">Three common causes: (1) No Account Definition is assigned to the Person's org unit. (2) The Person's <code>EntryDate</code> is in the future — the joiner process hasn't fired yet. (3) The DBQueue entry is stuck (Job Server stopped). Check <code>SELECT * FROM JobQueueInfo WHERE TaskName LIKE '%ADSAccount%'</code> for stuck entries.</div>
+  </details>
+
+  <details>
+    <summary>What's the difference between a Business Role and an Application Role?</summary>
+    <div class="faq-body"><strong>Business Roles</strong> represent real-world job functions (e.g. "Finance Analyst") and carry target system entitlements like AD groups. <strong>Application Roles</strong> control access to 1IM itself — they determine what the user can see and do inside Manager and the Web Portal. Both are stored in BaseTree but have different ObjectType values.</div>
+  </details>
+
+  <div class="faq-cat">IT Shop &amp; Approvals</div>
+
+  <details>
+    <summary>My IT Shop request is stuck in 'Pending' — what do I check?</summary>
+    <div class="faq-body">Check: (1) Is an approver defined on the approval policy? (2) Does the approver have a valid manager assigned (<code>UID_PersonHead</code>)? (3) Is the approver's email configured for notifications? (4) Check the PWO (PersonWantsOrg) record in Manager — look at the approval history tab for where the workflow stalled.</div>
+  </details>
+
+  <div class="faq-cat">Scripting &amp; Designer</div>
+
+  <details>
+    <summary>My VB.Net script compiles but throws an error at runtime — how do I debug?</summary>
+    <div class="faq-body">Use <code>Conn.LogInfo("debug: " &amp; myVariable)</code> statements to write values to the Job Server log. Check <code>%ProgramData%\One Identity\One Identity Manager\Log\</code> for the output. Use the free <strong>LogInsights</strong> tool from GitHub to filter and search the log quickly. Always add null checks with <code>IsNullOrEmpty()</code> before calling <code>GetObject()</code>.</div>
+  </details>
+
+  <details>
+    <summary>My Designer changes compiled successfully but the process chain isn't firing — what should I check?</summary>
+    <div class="faq-body">Check these in order: (1) <strong>Event binding</strong> — confirm the process is bound to the correct event (Insert/Update/Assign) on the correct table in Designer → Process Orchestration. (2) <strong>Condition/scope</strong> — the process may have a condition that evaluates to False for your test object; check the process header condition. (3) <strong>DBQueue entry</strong> — run <code>SELECT TOP 20 * FROM JobQueueInfo ORDER BY CreateDate DESC</code> to confirm an entry was raised. If no entry exists, the event isn't firing. (4) <strong>Compile scope</strong> — ensure you compiled and deployed the correct module, not just saved locally. (5) <strong>Job Server running</strong> — verify the One Identity Manager Job Service is running in <code>services.msc</code>.</div>
+  </details>
+
+  <details>
+    <summary>What's the difference between Conn, Session, and Value() in VB.Net scripts?</summary>
+    <div class="faq-body"><code>Conn</code> — the database connection; used for logging (<code>Conn.LogInfo</code>) and direct DB operations. <code>Session</code> — the application session; use <code>Session.Source().GetObject()</code> to load related objects. <code>Value("ColumnName")</code> — reads the current value of a column on the object that triggered the process step.</div>
+  </details>
+
+  <div class="faq-cat">Performance &amp; Monitoring</div>
+
+  <details>
+    <summary>The DBQueue is growing but the Job Server seems to be running — what should I check?</summary>
+    <div class="faq-body">A growing queue with a running Job Server usually means a bottleneck, not a crash. Check in this order: (1) <strong>Stuck entries</strong> — <code>SELECT COUNT(*) FROM JobQueueInfo WHERE State=2</code>. A high count means individual process steps are failing and re-queuing. Look at <code>ErrorMessage</code> on those rows. (2) <strong>Thread count</strong> — open the Job Server configuration (JobService.exe.config or the admin UI) and check if the maximum thread count is too low for your workload. (3) <strong>Log errors</strong> — open the Job Server log at <code>%ProgramData%\One Identity\One Identity Manager\Log\</code> and search for <code>ERROR</code> or <code>Exception</code>. (4) <strong>Multiple Job Servers</strong> — if you have multiple Job Servers, check that only the correct ones have the relevant processing modules assigned; double-assignment can cause contention. (5) <strong>SQL blocking</strong> — run a SQL blocking query or check SQL Server Activity Monitor for long-running queries locking the JobQueueInfo table.</div>
+  </details>
+
+  <div class="faq-cat">Attestation &amp; Compliance</div>
+
+  <details>
+    <summary>Does denying access in an attestation campaign immediately revoke it?</summary>
+    <div class="faq-body">Yes — when a certifier clicks <strong>Deny</strong>, 1IM automatically queues a revocation process chain that removes the entitlement from the target system via the Job Server. The revocation happens as fast as the Job Server processes the DBQueue entry — typically within minutes.</div>
+  </details>
+
+  <div class="faq-cat">General</div>
+
+  <details>
+    <summary>How do I reset my quiz progress and start over?</summary>
+    <div class="faq-body">All progress is stored in your browser's localStorage. To reset it: open your browser's <strong>DevTools</strong> (F12), go to the <strong>Console</strong> tab, and run: <code>localStorage.clear()</code> then press Enter. Reload the page — all step scores and mock exam progress will be cleared. Note: this only affects the current browser on the current device.</div>
+  </details>
+
+  <div style="text-align:center;margin-top:40px">
+    <a href="glossary.html" class="btn btn-outline" style="margin-right:12px">← Glossary</a>
+    <a href="cheatsheet.html" class="btn btn-primary">Cheat Sheet →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

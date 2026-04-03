@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Azure AD Connector Deep-Dive | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a>
+    <a href="../steps/step1.html">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+    <a href="aad-connector.html" class="active">Azure AD Connector</a>
+  </div>
+</div></nav>
+
+<div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));color:#fff;padding:48px 24px;text-align:center">
+  <div style="font-size:2.5rem;margin-bottom:8px">☁️</div>
+  <h1 style="font-size:2rem;margin-bottom:6px">Azure AD / Entra ID Connector</h1>
+  <p style="opacity:.9;max-width:580px;margin:0 auto">Setup, Graph API permissions, delta sync, and troubleshooting.</p>
+</div>
+
+<div class="container" style="padding:40px 24px;max-width:860px">
+
+  <h2>1 — Connector Setup</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
+    <tbody>
+      <tr><td>Connector type</td><td>Microsoft Azure Active Directory (Graph API)</td></tr>
+      <tr><td>Tenant ID</td><td>Your Azure AD tenant GUID — found in Entra ID → Overview</td></tr>
+      <tr><td>Client ID</td><td>App Registration application (client) ID</td></tr>
+      <tr><td>Client Secret</td><td>Generated under App Registration → Certificates &amp; Secrets; store in 1IM credential store</td></tr>
+      <tr><td>Object types</td><td>user, group, servicePrincipal — map to AADUser, AADGroup in 1IM</td></tr>
+      <tr><td>Matching rule</td><td>userPrincipalName (AAD) ↔ CentralAccount or mail (1IM Person)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>2 — Required Microsoft Graph API Permissions</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Permission</th><th>Type</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>User.Read.All</code></td><td>Application</td><td>Read all user profiles for reconciliation</td></tr>
+      <tr><td><code>User.ReadWrite.All</code></td><td>Application</td><td>Provision / update / disable users</td></tr>
+      <tr><td><code>Group.ReadWrite.All</code></td><td>Application</td><td>Read and manage group memberships</td></tr>
+      <tr><td><code>Directory.Read.All</code></td><td>Application</td><td>Read directory objects (servicePrincipal, etc.)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>3 — Delta Sync via Graph API deltaLink</h2>
+  <div class="grid-2" style="margin-bottom:28px">
+    <div class="card">
+      <h3>Delta Sync</h3>
+      <p>Uses Microsoft Graph <code>/users/delta</code> endpoint. 1IM stores the <code>@odata.deltaLink</code> token after each run and sends it on the next call — only changed objects are returned. Very efficient for large tenants.</p>
+    </div>
+    <div class="card">
+      <h3>Full Sync</h3>
+      <p>Discards the deltaLink and calls <code>/users</code> to page through all objects. Use after token expiry (tokens expire after ~7 days of no sync) or after bulk changes.</p>
+    </div>
+  </div>
+
+  <h2>4 — Common Issues</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Authentication fails</td><td>Client secret expired or wrong tenant ID</td><td>Rotate secret in Entra → update 1IM credential store</td></tr>
+      <tr><td>Permission denied on write</td><td>Admin consent not granted for application permissions</td><td>Entra ID → App Registrations → API Permissions → Grant admin consent</td></tr>
+      <tr><td>Guest accounts unexpectedly synced</td><td>Default filter includes all userType values</td><td>Add sync filter: <code>userType eq 'Member'</code> in connector settings</td></tr>
+      <tr><td>Delta sync returns no changes</td><td>deltaLink token expired (&gt;7 days)</td><td>Trigger a full sync to refresh the token</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>5 — Diagnostic SQL</h2>
+  <div class="code-block">
+<span class="cmt">-- Last 10 Azure AD sync runs</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
+<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">WHERE</span> DisplayName <span class="kw">LIKE</span> <span class="str">'%Azure%'</span>
+<span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+  </div>
+
+  <div style="text-align:center;margin-top:36px">
+    <a href="ad-connector.html" class="btn btn-outline" style="margin-right:12px">← AD Connector</a>
+    <a href="sap-connector.html" class="btn btn-primary">SAP Connector →</a>
+  </div>
+</div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>

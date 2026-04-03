@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step7"/>
+  <title>Step 7 — Role Model | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html" class="active">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 7 — Role Model</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 07 — Role Model: Business &amp; Application Roles</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-amber">Intermediate</span>
+      <span class="tag tag-blue">~60 min</span>
+      <span class="tag tag-purple">RBAC Core</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#types">Role Types Compared</a></li>
+      <li><a href="#business">Business Roles</a></li>
+      <li><a href="#app">Application Roles</a></li>
+      <li><a href="#membership">Dynamic vs Static Membership</a></li>
+      <li><a href="#inheritance">Role Inheritance</a></li>
+      <li><a href="#provisioning">Role-Based Provisioning Flow</a></li>
+      <li><a href="#quiz7">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 Types -->
+    <h2 id="types" style="margin:32px 0 12px;color:var(--brand-dark)">1. Role Types Compared</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Role Type</th><th>Table</th><th>Controls</th><th>Assigned To</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Business Role</strong></td><td><code>BaseTree</code> (Role class)</td>
+            <td>Access entitlements aligned to job function</td><td>Person (identity)</td></tr>
+        <tr><td><strong>Application Role</strong></td><td><code>AERole</code></td>
+            <td>Permissions WITHIN 1IM itself (UI access, report access)</td><td>Person or Group</td></tr>
+        <tr><td><strong>IT Shop Role</strong></td><td><code>AccProduct</code></td>
+            <td>Requestable service items in the IT Shop</td><td>Requested by person</td></tr>
+        <tr><td><strong>System Role</strong></td><td><code>ESet</code></td>
+            <td>Groups of entitlements (AD groups, SAP roles) bundled together</td><td>Business Role or Person</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 2 Business Roles -->
+    <h2 id="business" style="margin:32px 0 12px;color:var(--brand-dark)">2. Business Roles</h2>
+    <p>Business Roles represent <strong>job functions</strong> in the real world — independent of any specific
+       IT system. They are the bridge between the org model and IT entitlements.</p>
+    <div class="code-block"><span class="cmt">-- Business Role hierarchy example</span>
+
+  Finance Department (Business Role)
+  └── Finance Analyst (Business Role)
+      ├── <span class="fn">AD Group</span>: FinanceReporting-Read
+      ├── <span class="fn">AD Group</span>: SharePoint-Finance
+      └── <span class="fn">SAP Role</span>: FI_DISPLAY
+
+  <span class="cmt">-- All members of "Finance Analyst" role automatically get
+  -- the three entitlements above provisioned to their accounts</span></div>
+
+    <!-- 3 Application Roles -->
+    <h2 id="app" style="margin:32px 0 12px;color:var(--brand-dark)">3. Application Roles</h2>
+    <p><strong>Application Roles</strong> control access INSIDE the 1IM platform — not in target systems.
+       They are used to restrict which parts of Manager / Web Portal / Designer a person can see.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Built-in Application Role</th><th>Grants Access To</th></tr></thead>
+      <tbody>
+        <tr><td>Identity &amp; Access Governance | Administrators</td><td>Full admin access to 1IM</td></tr>
+        <tr><td>Identity &amp; Access Governance | Auditors</td><td>Read-only audit views</td></tr>
+        <tr><td>Identity &amp; Access Governance | Approvers</td><td>Approval tasks in Web Portal</td></tr>
+        <tr><td>IT Shop | Administrators</td><td>Configure IT Shop service items</td></tr>
+        <tr><td>Target System Managers | Active Directory</td><td>Manage AD connector objects</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 4 Membership -->
+    <h2 id="membership" style="margin:32px 0 12px;color:var(--brand-dark)">4. Dynamic vs Static Membership</h2>
+    <div class="grid-2" style="gap:16px;margin-top:12px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Dynamic Membership</h3>
+        <p>A SQL-style condition evaluated by 1IM automatically. Anyone matching the condition is added; anyone no longer matching is removed.</p>
+        <div class="code-block" style="font-size:.8rem;margin-top:10px">
+<span class="cmt">-- Dynamic condition example</span>
+<span class="kw">WHERE</span> UID_Department = <span class="str">'&lt;Finance GUID&gt;'</span>
+<span class="kw">AND</span> IsInActive = 0</div>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>Static Membership</h3>
+        <p>An admin manually assigns a specific person to the role. Useful for exception access or small fixed groups (e.g., "CISO Team").</p>
+      </div>
+    </div>
+    <div class="alert alert-info" style="margin-top:16px">
+      <span class="alert-icon">ℹ️</span>
+      <div>Dynamic memberships are recalculated nightly by the <strong>"Recalculate role memberships"</strong>
+      scheduled task. You can also trigger a manual recalculation from Manager.</div>
+    </div>
+
+    <!-- 5 Inheritance -->
+    <h2 id="inheritance" style="margin:32px 0 12px;color:var(--brand-dark)">5. Role Inheritance</h2>
+    <p>Business Roles support <strong>hierarchical inheritance</strong>: child roles automatically inherit all
+       entitlements of their parent roles.</p>
+    <div class="code-block"><span class="cmt">-- Inheritance example</span>
+
+  All Staff (Business Role)
+  │  ├── AD Group: AllStaff-WiFi
+  │  └── AD Group: AllStaff-Intranet
+  │
+  └── Finance Staff (inherits All Staff entitlements)
+      └── AD Group: Finance-Shared-Drive
+
+  <span class="cmt">-- A Finance Staff member gets ALL THREE AD groups</span></div>
+
+    <!-- 6 Provisioning Flow -->
+    <h2 id="provisioning" style="margin:32px 0 12px;color:var(--brand-dark)">6. Role-Based Provisioning Flow</h2>
+    <div class="code-block"><span class="cmt">-- End-to-end role provisioning</span>
+
+  1. Person joins with Department = Finance
+  2. Dynamic rule matches → Person added to "Finance Analyst" Business Role
+  3. Business Role contains: AD Group "FinanceReporting-Read"
+  4. 1IM creates ADSAccountInADSGroup record (membership assignment)
+  5. Process chain fires (Assign event on ADSAccountInADSGroup)
+  6. Job Server calls AD connector → adds user to AD group
+  7. User now has access to the FinanceReporting application</div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz7" style="margin:32px 0 12px;color:var(--brand-dark)">7. Quiz</h2>
+    <div id="quizStep7"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step6.html" class="btn btn-outline">← Step 6: Designer</a>
+      <a href="step8.html" class="btn btn-primary" id="nextBtn7">Next: Step 8 — IT Shop →</a>
+    </div>
+    <div class="break-timer" id="breakTimer7" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep7', [
+  { q: "What is the key difference between a Business Role and an Application Role in 1IM?",
+    options: ["Business Roles are dynamic; Application Roles are always static","Business Roles govern target system entitlements; Application Roles govern access within 1IM itself","Application Roles can contain AD groups; Business Roles cannot","Business Roles are only for SAP; Application Roles are for AD"],
+    answer: 1,
+    explanation: "Business Roles represent job functions and provision entitlements in target systems (AD groups, SAP roles). Application Roles control what a person can see and do inside the 1IM platform." },
+  { q: "Where are both Business Roles and Application Roles stored in the database?",
+    options: ["Person","AccProduct","BaseTree","UNSAccountB"],
+    answer: 2,
+    explanation: "BaseTree is the polymorphic role table for all role types. The ObjectType column (e.g. OrgRole, ITShopOrg) distinguishes the subtype of each row." },
+  { q: "Which column in BaseTree distinguishes the subtype of a role record?",
+    options: ["UID_Org","Ident_Org","ObjectType","UID_OrgParent"],
+    answer: 2,
+    explanation: "ObjectType is the discriminator column — e.g. 'OrgRole' for Business Roles, 'AERoleOrg' for Application Roles, 'ITShopOrg' for IT Shop nodes." },
+  { q: "How does 1IM apply dynamic Business Role membership?",
+    options: ["A sync from HR pushes role assignments directly","A SQL-style condition is evaluated; matching persons are auto-added/removed","Role assignments must be approved via IT Shop","Roles are re-evaluated only after a full sync run"],
+    answer: 1,
+    explanation: "Dynamic membership uses a WHERE-clause condition evaluated by the 'Recalculate role memberships' task. Persons matching are auto-added; those no longer matching are removed." },
+  { q: "What is Segregation of Duties (SoD) in 1IM?",
+    options: ["A sync schedule separating read and write operations","A compliance rule preventing one person holding two conflicting permissions","A Designer feature separating test and prod configs","An attestation campaign type"],
+    answer: 1,
+    explanation: "SoD rules define incompatible permission pairs. 1IM can hard-block, soft-warn, or allow with approval when a conflict is detected." },
+  { q: "Which SoD enforcement option allows the conflicting access but requires approval?",
+    options: ["Hard block","Soft warning","Allow with approval","Silent allow"],
+    answer: 2,
+    explanation: "Allow with approval lets the request proceed through an exception workflow rather than blocking outright — useful when business justification is sometimes valid." },
+  { q: "In a Business Role hierarchy, what entitlements does a child role's member receive?",
+    options: ["Only entitlements defined on the child role","Child entitlements PLUS all inherited parent role entitlements","Parent entitlements only if inheritance is manually enabled","No inheritance — parent entitlements must be requested via IT Shop"],
+    answer: 1,
+    explanation: "Role inheritance in 1IM is automatic. A person in a child Business Role receives all entitlements from the child AND every ancestor role in the hierarchy." },
+  { q: "What does the Risk Index on a Person record represent?",
+    options: ["The number of open IT Shop requests","A 0–1 score reflecting the cumulative risk of the person's held permissions","The person's days until ExitDate","The count of failed DBQueue entries for that person"],
+    answer: 1,
+    explanation: "The Risk Index aggregates the risk scores of all entitlements held by a person into a single 0–1 value — used to prioritise attestation reviews and flag high-risk identities." }
+]);
+document.getElementById('nextBtn7').addEventListener('click', function(e){
+  e.preventDefault(); IDAM.saveProgress('step7',100);
+  IDAM.startBreak('breakTimer7', function(){ window.location.href='step8.html'; });
+});
+</script>
+</body>
+</html>

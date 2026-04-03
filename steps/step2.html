@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="step-id" content="step2"/>
+  <title>Step 2 — Installation | IDAM 1IM Hub</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<nav class="navbar"><div class="container">
+  <a class="navbar-brand" href="../index.html">IDAM <span>1IM</span> Hub</a>
+  <div class="navbar-links">
+    <a href="../index.html">Home</a><a href="step1.html" class="active">Curriculum</a>
+    <a href="../resources/resources.html">Resources</a>
+    <a href="../labs/labs.html">Labs</a>
+    <a href="../resources/certification.html">Certification</a>
+    <a href="../resources/glossary.html">Glossary</a>
+    <a href="../resources/mock-exam.html">Mock Exam</a>
+  </div>
+</div></nav>
+
+<div class="container"><div class="page-layout">
+  <aside class="sidebar">
+    <div class="sidebar-nav">
+      <h4>All Steps</h4>
+      <a href="step1.html">01 · Architecture</a>
+      <a href="step2.html" class="active">02 · Installation</a>
+      <a href="step3.html">03 · Data Model</a>
+      <a href="step4.html">04 · Identity Lifecycle</a>
+      <a href="step5.html">05 · Sync Editor</a>
+      <a href="step6.html">06 · Designer</a>
+      <a href="step7.html">07 · Role Model</a>
+      <a href="step8.html">08 · IT Shop</a>
+      <a href="step9.html">09 · Attestation</a>
+      <a href="step10.html">10 · Troubleshooting</a>
+    </div>
+    <div style="margin-top:16px;background:var(--bg-card);border:1px solid var(--border);
+                border-radius:var(--radius);padding:16px">
+      <h4 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">YOUR PROGRESS</h4>
+      <div id="globalProgress">
+        <div class="progress-bar-wrap"><div class="progress-bar" style="width:0%"></div></div>
+        <div class="progress-label" style="font-size:.8rem;margin-top:6px;color:var(--text-muted)">0/10 done</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="breadcrumb">
+      <a href="../index.html">Home</a><span>›</span><span>Step 2 — Installation</span>
+    </div>
+    <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 02 — Installation &amp; Environment Setup</h1>
+    <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
+      <span class="tag tag-green">Beginner</span>
+      <span class="tag tag-blue">~60 min</span>
+      <span class="tag tag-amber">Lab Required</span>
+    </div>
+
+    <div class="toc"><h4>Contents</h4><ol>
+      <li><a href="#prereqs">System Requirements</a></li>
+      <li><a href="#order">Install Order</a></li>
+      <li><a href="#envvars">Environment Variable Tokens</a></li>
+      <li><a href="#localdev">Local Dev Tips</a></li>
+      <li><a href="#quiz2">Quiz</a></li>
+    </ol></div>
+
+    <!-- 1 Requirements -->
+    <h2 id="prereqs" style="margin:32px 0 12px;color:var(--brand-dark)">1. System Requirements</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Component</th><th>Minimum</th><th>Recommended (Lab)</th></tr></thead>
+      <tbody>
+        <tr><td>OS</td><td>Windows Server 2016</td><td>Windows Server 2022</td></tr>
+        <tr><td>RAM</td><td>8 GB</td><td>16–32 GB</td></tr>
+        <tr><td>CPU</td><td>4 cores</td><td>8 cores</td></tr>
+        <tr><td>Disk</td><td>80 GB free</td><td>200 GB SSD</td></tr>
+        <tr><td>SQL Server</td><td>SQL 2016 Standard</td><td>SQL 2019/2022 Developer (free)</td></tr>
+        <tr><td>.NET</td><td>.NET Framework 4.7.2</td><td>.NET Framework 4.8</td></tr>
+        <tr><td>IIS</td><td>IIS 10</td><td>IIS 10 + HTTPS cert</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-info">
+      <span class="alert-icon">💡</span>
+      <div>For a free lab: use <strong>SQL Server 2022 Developer Edition</strong> (free for dev/test)
+      and a <strong>90-day 1IM trial</strong> from
+      <a href="https://support.oneidentity.com/one-identity-manager" target="_blank">support.oneidentity.com</a>.</div>
+    </div>
+
+    <!-- 2 Install Order -->
+    <h2 id="order" style="margin:32px 0 12px;color:var(--brand-dark)">2. Correct Installation Order</h2>
+    <p>Always follow this sequence — installing out of order causes schema or service failures:</p>
+    <div class="step-track">
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Install SQL Server</h3>
+          <p>Create a dedicated SQL instance. Enable Mixed Mode auth. Create a service account with db_owner on the 1IM database.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Create the 1IM Database</h3>
+          <p>Run the 1IM Setup Wizard → "Install database". This creates all tables, views, stored procs, and seeds base config data.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Install Job Server</h3>
+          <p>Install the Job Server service on the same host (or separate). Configure its connection string to the SQL DB. Assign server functions (e.g. "DEFAULT").</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Install Application Server</h3>
+          <p>Deploy the Application Server under IIS. Point it at the SQL DB. Clients (Web Portal, Manager) will connect to this endpoint.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Install Web Portal</h3>
+          <p>Deploy Web Portal under IIS. Configure it to call the Application Server URL. Test self-service login.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Install Manager &amp; Designer (Admin tools)</h3>
+          <p>Install fat-client tools on admin workstations. Connect directly to the Application Server or SQL DB.</p></div>
+      </div>
+    </div>
+
+    <!-- 3 Env Vars -->
+    <h2 id="envvars" style="margin:32px 0 12px;color:var(--brand-dark)">3. Environment Variable Tokens</h2>
+    <p>XML config files use <code>%%TOKEN%%</code> placeholders substituted at build/deploy time from <code>.target.properties</code> files:</p>
+    <div class="code-block"><span class="cmt">&lt;!-- In XML config --&gt;</span>
+&lt;Value&gt;<span class="str">%%AD_DOMAIN_CONTROLLER%%</span>&lt;/Value&gt;
+&lt;Value&gt;<span class="str">%%SMTP_SERVER%%</span>&lt;/Value&gt;
+
+<span class="cmt"># In local.target.properties</span>
+<span class="fn">AD_DOMAIN_CONTROLLER</span>=dc01.lab.local
+<span class="fn">SMTP_SERVER</span>=smtp.lab.local
+
+<span class="cmt"># In prd.target.properties</span>
+<span class="fn">AD_DOMAIN_CONTROLLER</span>=dc01.corp.com
+<span class="fn">SMTP_SERVER</span>=smtp.corp.com</div>
+
+    <!-- 4 Local Dev -->
+    <h2 id="localdev" style="margin:32px 0 12px;color:var(--brand-dark)">4. Local Dev Tips</h2>
+    <div class="alert alert-success">
+      <span class="alert-icon">✅</span>
+      <div>
+        <strong>Start services in order:</strong> SQL Server first → then Job Server → then IIS (App Server + Web Portal).<br/>
+        Use <code>services.msc</code> to check <strong>One Identity Manager Job Service</strong> is Running.
+      </div>
+    </div>
+    <div class="code-block"><span class="cmt"># Quick health check from PowerShell</span>
+<span class="kw">Test-NetConnection</span> localhost -Port 1880   <span class="cmt"># Job Server</span>
+<span class="kw">Test-NetConnection</span> localhost -Port 8182   <span class="cmt"># App Server</span>
+<span class="kw">Invoke-WebRequest</span> http://localhost:8182/appserver/  <span class="cmt"># App Server ping</span></div>
+
+    <!-- QUIZ -->
+    <h2 id="quiz2" style="margin:32px 0 12px;color:var(--brand-dark)">5. Quiz</h2>
+    <div id="quizStep2"></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
+      <a href="step1.html" class="btn btn-outline">← Step 1: Architecture</a>
+      <a href="step3.html" class="btn btn-primary" id="nextBtn2">Next: Step 3 — Data Model →</a>
+    </div>
+    <div class="break-timer" id="breakTimer2" data-seconds="180"></div>
+  </main>
+</div></div>
+
+<footer>
+  <p><strong>IDAM — 1IM Learning Hub</strong> &nbsp;|&nbsp;
+     <a href="https://docs.oneidentity.com" target="_blank">Official Docs</a> &nbsp;|&nbsp;
+     <a href="https://community.oneidentity.com" target="_blank">Community</a></p>
+</footer>
+<button id="scrollTop" aria-label="Top">↑</button>
+<script src="../assets/js/main.js"></script>
+<script>
+IDAM.renderQuiz('quizStep2', [
+  { q: "What is the correct first step when installing One Identity Manager from scratch?",
+    options: ["Install Job Server","Install Web Portal","Install and configure SQL Server","Install Designer"],
+    answer: 2,
+    explanation: "SQL Server must be installed and the 1IM database created before any other component, because all services depend on the central SQL database." },
+  { q: "Which minimum SQL Server version is supported by One Identity Manager 9.x?",
+    options: ["SQL Server 2012","SQL Server 2014","SQL Server 2016","SQL Server 2019 only"],
+    answer: 2,
+    explanation: "SQL Server 2016 is the minimum supported version for 1IM 9.x. SQL Server 2016–2022 are all supported." },
+  { q: "SQL Server 2022 Developer Edition is suitable for a 1IM lab because:",
+    options: ["It supports unlimited production load","It is free for development and testing use","It includes a built-in IIS server","It auto-installs .NET 4.8"],
+    answer: 1,
+    explanation: "SQL Server Developer Edition is functionally identical to Enterprise but licensed only for dev/test — making it free and ideal for a 1IM learning lab." },
+  { q: "What permission should the 1IM service account have on the SQL database?",
+    options: ["db_datareader only","Public role only","db_owner on the 1IM database","sysadmin on the SQL instance"],
+    answer: 2,
+    explanation: "The service account needs db_owner on the 1IM database to create/alter schema objects during installs and upgrades." },
+  { q: "During the 1IM installer wizard, what is created when you choose 'Install database'?",
+    options: ["Only the Job Server schema","The complete 1IM SQL schema including all tables, views and stored procedures","Only the Web Portal database","A blank database — schema is deployed separately"],
+    answer: 1,
+    explanation: "The 1IM Database Installer deploys the full schema (tables, views, stored procs, seed data) into the target SQL Server database in one step." },
+  { q: "After installation, how do you verify the Job Server is processing the DBQueue?",
+    options: ["Check IIS logs","Open Designer Output window","Query JobQueueInfo WHERE State=2 and confirm entries clear","Run Test-NetConnection on port 443"],
+    answer: 2,
+    explanation: "Stuck entries in JobQueueInfo (State=2) indicate the Job Server is not processing. A healthy system will show counts returning to 0 quickly after changes." },
+  { q: "Which Windows service must be running for 1IM process steps to execute?",
+    options: ["World Wide Web Publishing Service","One Identity Manager Job Service","SQL Server Agent","Windows Identity Foundation"],
+    answer: 1,
+    explanation: "The 'One Identity Manager Job Service' polls the DBQueue and runs all process steps. Without it, no provisioning or automation occurs." },
+  { q: "What are the default credentials for the 1IM Manager client on a fresh install?",
+    options: ["admin / admin","sa / sa","viadmin with blank or install-set password","Administrator / Password1"],
+    answer: 2,
+    explanation: "The built-in 1IM system user is 'viadmin' with a blank or installer-set password. This should be changed immediately after first login." }
+]);
+document.getElementById('nextBtn2').addEventListener('click', function(e){
+  e.preventDefault();
+  IDAM.saveProgress('step2', 100);
+  IDAM.startBreak('breakTimer2', function(){ window.location.href='step3.html'; });
+});
+</script>
+</body>
+</html>

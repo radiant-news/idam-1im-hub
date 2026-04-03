@@ -1,0 +1,13 @@
+/* ============================================================
+   highlight.css — Minimal syntax highlighting theme
+   Used inside .code-block elements
+   ============================================================ */
+.hljs { background: #1e1e3a; color: #cdd3ee; }
+.hljs-keyword  { color: #82aaff; font-weight: bold; }
+.hljs-string   { color: #c3e88d; }
+.hljs-comment  { color: #637777; font-style: italic; }
+.hljs-function { color: #f7a800; }
+.hljs-number   { color: #f78c6c; }
+.hljs-variable { color: #eeffff; }
+.hljs-type     { color: #ffcb6b; }
+.hljs-operator { color: #89ddff; }
