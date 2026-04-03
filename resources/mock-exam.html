@@ -68,8 +68,8 @@
   <div class="exam-wrap">
     <div class="grid-2" style="margin-bottom:28px">
       <div class="card" style="text-align:center">
-        <div style="font-size:2rem">❓</div><h3>60 Questions</h3>
-        <p>MCQ covering all 7 OI-CPI exam domains weighted by real exam blueprint.</p>
+        <div style="font-size:2rem">❓</div><h3>68 Questions</h3>
+        <p>MCQ covering all 8 OI-CPI exam domains weighted by real exam blueprint.</p>
       </div>
       <div class="card" style="text-align:center">
         <div style="font-size:2rem">⏱</div><h3>90 Minutes</h3>
@@ -123,7 +123,7 @@
 <script src="../assets/js/main.js"></script>
 <script>
 /* ── Exam Engine Variables ── */
-var totalQ = 60, timeLimit = 90 * 60, currentQ = 0, answers = [], timerInterval = null, examStarted = false;
+var totalQ = 68, timeLimit = 90 * 60, currentQ = 0, answers = [], timerInterval = null, examStarted = false;
 
 var questions = [
 /* --- ARCHITECTURE (~12q) --- */
@@ -314,7 +314,40 @@ var questions = [
  answer:1,domain:"Attestation"},
 {q:"Which SoD enforcement option allows the conflicting access but requires approval?",
  options:["Hard block","Soft warning","Allow with approval","Silent allow"],
- answer:2,domain:"Attestation"}
+ answer:2,domain:"Attestation"},
+/* --- CONNECTORS (~8q) --- */
+{q:"Which connector type should be used for a target system that exposes a SCIM 2.0 API?",
+ options:["Generic LDAP connector","PowerShell connector","SCIM 2.0 connector (UNSAccountB)","CSV import connector"],
+ answer:2,domain:"Connectors",
+ explanation:"SCIM 2.0 (System for Cross-domain Identity Management) is an open standard REST API for identity provisioning. 1IM's SCIM connector maps to generic UNSAccountB tables and is the correct choice for any target that speaks SCIM 2.0."},
+{q:"What AD attribute does the 1IM delta sync use to detect changes?",
+ options:["objectGUID","whenChanged","uSNChanged","pwdLastSet"],
+ answer:2,domain:"Connectors",
+ explanation:"uSNChanged (Update Sequence Number Changed) is an AD attribute incremented every time an object is modified. 1IM's delta sync stores the last-seen USN and only pulls objects with a higher USN, making it very efficient."},
+{q:"Which SAP function module does 1IM use to create a user account?",
+ options:["RFC_USER_GENERATE","SUSR_USER_CHANGE_PASSWORD_RFC","BAPI_USER_CREATE1","CUA_USER_ADD"],
+ answer:2,domain:"Connectors",
+ explanation:"BAPI_USER_CREATE1 is the standard SAP BAPI for creating dialog and system users. 1IM's SAP connector calls this BAPI via RFC when a new SAP account is provisioned."},
+{q:"What is the minimum Graph API permission needed to read Azure AD users in application (daemon) mode?",
+ options:["User.Read (Delegated)","User.ReadWrite.All (Delegated)","User.Read.All (Application)","Directory.Read.All (Delegated)"],
+ answer:2,domain:"Connectors",
+ explanation:"Application permissions (not delegated) are required for daemon/service flows with no signed-in user. User.Read.All as an Application permission allows reading all user profiles. It requires admin consent to be granted in the Entra app registration."},
+{q:"In an AD sync project, what determines which 1IM object a target system object is matched to?",
+ options:["The UID_Person GUID is sent to AD","The matching rule (e.g. SAMAccountName = CentralAccount)","The Distinguished Name is used as the primary key","The sync project always creates a new Person for each AD object"],
+ answer:1,domain:"Connectors",
+ explanation:"Matching rules in the Synchronisation Editor define the criteria used to correlate a target system object back to its 1IM counterpart. A typical AD rule matches SAMAccountName on the ADSAccount side to CentralAccount on the Person side."},
+{q:"What happens if a delta sync token in the Azure AD connector expires (older than 7 days)?",
+ options:["The sync project throws a fatal error and stops","1IM falls back to a full sync automatically","The connector skips all changes since the token expired","An administrator must manually reset the token in Sync Editor"],
+ answer:1,domain:"Connectors",
+ explanation:"Microsoft Graph delta tokens expire after 7 days of inactivity. When 1IM detects an expired token it automatically triggers a full baseline sync to rebuild state, then resumes delta sync from the new token."},
+{q:"Which RFC connection type does 1IM use for direct ABAP application server connections to SAP?",
+ options:["Type 1 (same server)","Type 2 (R/2 connection)","Type 3 (ABAP connection to application server)","Type H (HTTP connection)"],
+ answer:2,domain:"Connectors",
+ explanation:"RFC Type 3 is an ABAP connection to a specific SAP application server identified by host and system number. This is the standard connection type used by 1IM's SAP connector for direct system connections."},
+{q:"What is the purpose of the DPRProjectionHistory table?",
+ options:["Stores pending DBQueue entries for sync tasks","Stores the history of every synchronisation run including start time, end time, and error counts","Caches the last-known state of all synced target system objects","Logs all provisioning operations sent to target systems"],
+ answer:1,domain:"Connectors",
+ explanation:"DPRProjectionHistory records metadata for every sync run: when it started, when it ended, how many objects were inserted/updated/deleted, and any errors encountered. It is the backing data for the Synchronisation History view in Manager."}
 ];
 
 function startExam(){
@@ -386,6 +419,16 @@ function showScore(){
   });
   var pct=Math.round(correct/totalQ*100);
   var pass=pct>=70;
+
+  /* localStorage best score persistence */
+  var bestScore = 0;
+  try { bestScore = parseInt(localStorage.getItem('iim_best_score') || '0', 10); } catch(e){}
+  var isNewBest = pct > bestScore;
+  if(isNewBest){ try { localStorage.setItem('iim_best_score', pct); } catch(e){} }
+  var bestBadge = isNewBest
+    ? '<span style="background:#fef9c3;color:#854d0e;padding:3px 10px;border-radius:4px;font-size:.8rem;font-weight:700;margin-left:10px">New Best Score!</span>'
+    : '<span style="font-size:.82rem;color:var(--text-muted);margin-left:8px">(Best: '+bestScore+'%)</span>';
+
   var bars=Object.keys(domMap).map(function(d){
     var dp=Math.round(domMap[d].c/domMap[d].t*100);
     return '<div class="domain-bar"><div class="domain-bar-label"><span>'+d+'</span><span>'+
@@ -408,12 +451,14 @@ function showScore(){
     return '<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:12px;text-align:left">'+
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">'+
       '<span style="font-size:.75rem;font-weight:700;color:var(--brand-primary);text-transform:uppercase">Q'+(i+1)+' · '+q.domain+'</span>'+badge+'</div>'+
-      '<p style="font-weight:600;font-size:.92rem;margin-bottom:10px">'+q.q+'</p>'+opts+'</div>';
+      '<p style="font-weight:600;font-size:.92rem;margin-bottom:10px">'+q.q+'</p>'+opts+
+      (q.explanation ? '<div class="quiz-explanation" style="margin-top:8px;padding:8px;background:var(--bg-alt);border-radius:4px;font-size:.9rem"><strong>Explanation:</strong> '+q.explanation+'</div>' : '')+
+      '</div>';
   }).join('');
   document.getElementById('score-summary').innerHTML =
     '<h2 style="margin-bottom:24px">'+(pass?'🎉 Pass!':'❌ Not yet — keep studying!')+'</h2>'+
     '<div class="score-circle"><span class="pct">'+pct+'%</span><span class="lbl">'+correct+'/'+totalQ+' correct</span></div>'+
-    '<p style="margin-bottom:24px;color:var(--text-muted)">Pass mark: 70% &nbsp;|&nbsp; Your score: '+pct+'%</p>'+
+    '<p style="margin-bottom:24px;color:var(--text-muted)">Pass mark: 70% &nbsp;|&nbsp; Your score: '+pct+'%'+bestBadge+'</p>'+
     '<h3 style="margin-bottom:12px">Domain Breakdown</h3>'+bars+
     '<div style="margin-top:28px;margin-bottom:36px"><button onclick="location.reload()" class="btn btn-outline" style="margin-right:12px">Retake Exam</button>'+
     '<a href="certification.html" class="btn btn-primary">Certification Info →</a></div>'+

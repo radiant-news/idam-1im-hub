@@ -60,7 +60,7 @@
       </h1>
       <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
         <span class="tag tag-green">Beginner</span>
-        <span class="tag tag-blue">~45 min</span>
+        <span class="tag tag-blue">~60 min</span>
         <span class="tag tag-purple">Theory + Quiz</span>
       </div>
 
@@ -69,8 +69,14 @@
         <ol>
           <li><a href="#overview">What is One Identity Manager?</a></li>
           <li><a href="#components">Core Components</a></li>
-          <li><a href="#flow">Data &amp; Process Flow</a></li>
+          <li><a href="#rsts">RSTS — Authentication Service</a></li>
+          <li><a href="#crypto">Crypto Service &amp; Key Management</a></li>
+          <li><a href="#architecture-diagram">Full Architecture Diagram</a></li>
+          <li><a href="#flow">DBQueue — Data &amp; Process Flow</a></li>
+          <li><a href="#ha">High Availability &amp; Load Balancing</a></li>
+          <li><a href="#api">REST API &amp; SCIM Interface</a></li>
           <li><a href="#ports">Ports &amp; Communication</a></li>
+          <li><a href="#upgrade">Upgrade &amp; Maintenance Flow</a></li>
           <li><a href="#quiz">Quiz</a></li>
         </ol>
       </div>
@@ -78,84 +84,477 @@
       <!-- 1 Overview -->
       <h2 id="overview" style="margin:32px 0 12px;color:var(--brand-dark)">1. What is One Identity Manager?</h2>
       <p>One Identity Manager (1IM) is an enterprise <strong>Identity Governance &amp; Administration (IGA)</strong>
-         platform by Quest / One Identity. It automates the full identity lifecycle — provisioning, de-provisioning,
-         access requests, access reviews, SoD compliance, and reporting — across all connected target systems.</p>
+         platform developed by Quest Software / One Identity. It automates the complete identity lifecycle —
+         provisioning, de-provisioning, access requests, access reviews, Segregation of Duties (SoD) compliance,
+         and reporting — across all connected target systems from a single, centralised SQL Server database.</p>
+      <p>1IM is built on a <strong>process-driven architecture</strong>: every object change (a Person being
+         created, an account being enabled, a role assignment being approved) raises a process step in a central
+         database queue called the <strong>DBQueue</strong>. A background Windows service called the
+         <strong>Job Server</strong> reads and executes these steps asynchronously. This decoupled design means
+         the system is resilient, auditable, and horizontally scalable.</p>
+
       <div class="alert alert-info">
         <span class="alert-icon">ℹ️</span>
-        <div>1IM competes with SailPoint, Saviynt, and Omada. It is particularly strong in SAP environments
-        and large Windows/Active Directory estates due to its native connectors and customisation depth.</div>
+        <div><strong>Market position:</strong> 1IM competes with SailPoint IdentityIQ/IdentityNow, Saviynt,
+        Omada, and Microsoft Entra Identity Governance. It is particularly strong in SAP environments and large
+        Windows/Active Directory estates due to its native BAPI-based SAP connector and highly customisable
+        BeanShell/VB.Net scripting engine.</div>
+      </div>
+
+      <h3 style="margin:20px 0 8px">Key Capabilities</h3>
+      <div class="grid grid-3">
+        <div class="card">
+          <h4>Identity Lifecycle</h4>
+          <p>Automated Joiner-Mover-Leaver (JML) processes driven by HR data, date triggers, and org hierarchy changes.</p>
+        </div>
+        <div class="card">
+          <h4>Access Governance</h4>
+          <p>Role-based access control, IT Shop self-service, attestation campaigns, SoD rule enforcement.</p>
+        </div>
+        <div class="card">
+          <h4>Target System Connectors</h4>
+          <p>Native connectors for AD, Azure AD/Entra, SAP, ServiceNow, Exchange Online, Salesforce, LDAP, SCIM 2.0, and more.</p>
+        </div>
+        <div class="card">
+          <h4>Customisation</h4>
+          <p>Full scripting in VB.Net (process steps), schema extensions (custom columns and tables), Jinja2-style mail templates.</p>
+        </div>
+        <div class="card">
+          <h4>Compliance &amp; Reporting</h4>
+          <p>Built-in compliance rules, risk scoring, attestation audit trail, SOX/ISO 27001/GDPR-ready reporting.</p>
+        </div>
+        <div class="card">
+          <h4>API-First Integration</h4>
+          <p>RESTful Application Server API, SCIM 2.0 inbound endpoint, PowerShell module, and CLI tools for automation.</p>
+        </div>
       </div>
 
       <!-- 2 Components -->
       <h2 id="components" style="margin:32px 0 12px;color:var(--brand-dark)">2. Core Components</h2>
+      <p>1IM is a multi-tier application. Each component plays a specific role and communicates over defined
+         interfaces. Understanding these tiers is essential before installation or troubleshooting.</p>
       <div class="table-wrap"><table>
-        <thead><tr><th>Component</th><th>Role</th><th>Technology</th></tr></thead>
+        <thead><tr><th>Component</th><th>Role</th><th>Technology</th><th>Installed On</th></tr></thead>
         <tbody>
-          <tr><td><strong>SQL Server Database</strong></td>
-              <td>Central store for all identity data, config, and the DBQueue automation table</td>
-              <td>MS SQL 2016–2022</td></tr>
-          <tr><td><strong>Job Server</strong></td>
-              <td>Windows service that polls DBQueue and executes process steps, sync workflows, emails</td>
-              <td>.NET / Windows Service</td></tr>
-          <tr><td><strong>Application Server</strong></td>
-              <td>REST/SOAP middle-tier; bridges web clients to the SQL database securely</td>
-              <td>IIS / .NET</td></tr>
-          <tr><td><strong>Manager (fat client)</strong></td>
-              <td>Desktop admin GUI — browse objects, configure org, run sync, audit</td>
-              <td>WinForms / .NET</td></tr>
-          <tr><td><strong>Designer</strong></td>
-              <td>Configuration IDE — process chains, scripts, schema customisation, forms</td>
-              <td>WinForms / .NET</td></tr>
-          <tr><td><strong>Web Portal</strong></td>
-              <td>Self-service browser UI for IT Shop requests, attestation, profile management</td>
-              <td>Angular (TypeScript)</td></tr>
-          <tr><td><strong>Synchronization Editor</strong></td>
-              <td>GUI tool to build connector projects between 1IM and target systems</td>
-              <td>WinForms / .NET</td></tr>
+          <tr>
+            <td><strong>SQL Server Database</strong></td>
+            <td>The single source of truth. Stores all identity data, configuration objects, process definitions, audit history, and the DBQueue automation table.</td>
+            <td>MS SQL Server 2016–2022</td>
+            <td>Dedicated SQL Server host</td>
+          </tr>
+          <tr>
+            <td><strong>Job Server</strong></td>
+            <td>A Windows service that continuously polls the DBQueue and executes process steps — account provisioning, email notifications, sync workflow triggers, scheduled tasks. Multiple Job Servers can run in parallel for load balancing.</td>
+            <td>.NET Windows Service</td>
+            <td>One or more Windows Server hosts</td>
+          </tr>
+          <tr>
+            <td><strong>Application Server</strong></td>
+            <td>The secure REST/SOAP middle tier. All web-facing clients (Web Portal, external APIs) talk to the database exclusively through the Application Server — never directly to SQL. Also hosts the SCIM 2.0 inbound endpoint.</td>
+            <td>IIS / ASP.NET</td>
+            <td>IIS on Windows Server</td>
+          </tr>
+          <tr>
+            <td><strong>RSTS (Auth Service)</strong></td>
+            <td>The Redistributable Security Token Service. An OAuth2/OpenID Connect authorisation server that issues JWT tokens for Web Portal, API, and Application Server authentication. Web Portal users log in via RSTS.</td>
+            <td>IIS / .NET (OIDC)</td>
+            <td>IIS on Windows Server (often same as App Server)</td>
+          </tr>
+          <tr>
+            <td><strong>Crypto Service</strong></td>
+            <td>Manages encryption keys used to protect sensitive data (passwords, connection strings, secrets) in the 1IM database. Must be running for Job Server and App Server to decrypt secrets at runtime.</td>
+            <td>.NET Windows Service</td>
+            <td>Windows Server (often same as Job Server)</td>
+          </tr>
+          <tr>
+            <td><strong>Manager (fat client)</strong></td>
+            <td>The primary desktop administration GUI. Used by IGA admins to browse identity objects, manage org structure, run synchronisations, review audit logs, configure access governance.</td>
+            <td>WinForms / .NET desktop</td>
+            <td>Admin workstation (connects directly to SQL)</td>
+          </tr>
+          <tr>
+            <td><strong>Designer</strong></td>
+            <td>The configuration IDE. Used to create/modify process chains, VB.Net scripts, schema extensions (custom columns/tables), mail templates, UI forms, and permission groups. Compiles changes into the database.</td>
+            <td>WinForms / .NET desktop</td>
+            <td>Admin workstation (connects directly to SQL)</td>
+          </tr>
+          <tr>
+            <td><strong>Web Portal</strong></td>
+            <td>Browser-based self-service UI for end-users and managers. Used to raise IT Shop access requests, complete attestation reviews, manage team memberships, and view profile data. Authenticates via RSTS (OAuth2/OIDC).</td>
+            <td>Angular (TypeScript) SPA</td>
+            <td>IIS on Windows Server</td>
+          </tr>
+          <tr>
+            <td><strong>Synchronization Editor</strong></td>
+            <td>GUI tool for building and managing connector projects — the configuration that defines how 1IM syncs with target systems like Active Directory, Azure AD, SAP, and SCIM endpoints.</td>
+            <td>WinForms / .NET desktop</td>
+            <td>Admin workstation (connects to App Server or SQL)</td>
+          </tr>
         </tbody>
       </table></div>
 
-      <!-- 3 Flow -->
-      <h2 id="flow" style="margin:32px 0 12px;color:var(--brand-dark)">3. Data &amp; Process Flow</h2>
-      <p>Everything in 1IM is driven by the <strong>DBQueue</strong> table in SQL Server:</p>
-      <div class="code-block"><span class="cmt">-- Simplified flow diagram (text)</span>
+      <!-- 3 RSTS -->
+      <h2 id="rsts" style="margin:32px 0 12px;color:var(--brand-dark)">3. RSTS — Authentication Service</h2>
+      <p>The <strong>Redistributable Security Token Service (RSTS)</strong> is 1IM's built-in OAuth2/OpenID Connect
+         (OIDC) authorisation server. It was introduced in v8.x and is mandatory for the Angular Web Portal and
+         REST API authentication. Understanding RSTS is critical because misconfigured RSTS is one of the most
+         common causes of Web Portal login failures.</p>
 
-  [User action / schedule / sync event]
-         │
-         ▼
-  ┌──────────────────┐
-  │  SQL DBQueue     │  ← Process steps are written here
-  └──────────────────┘
-         │  Job Server polls every few seconds
-         ▼
-  ┌──────────────────┐
-  │   Job Server     │  ← Executes process steps (provision, notify, sync)
-  └──────────────────┘
-         │
-         ▼
-  [Target System]  e.g. Active Directory, SAP, Azure AD</div>
+      <h3 style="margin:20px 0 8px">How RSTS Works</h3>
+      <ol>
+        <li>User navigates to the <strong>Web Portal</strong> (e.g., <code>https://portal.corp.com/identitymanager</code>)</li>
+        <li>Portal redirects to <strong>RSTS</strong> (e.g., <code>https://portal.corp.com/RSTS</code>) with an OAuth2 authorisation request</li>
+        <li>RSTS presents a login page. The user enters credentials.</li>
+        <li>RSTS validates credentials against the configured <strong>identity provider</strong> (Windows/Kerberos, Active Directory, or SAML2 federation)</li>
+        <li>RSTS issues a <strong>JWT access token</strong> and redirects back to the Web Portal</li>
+        <li>Web Portal presents the JWT to the <strong>Application Server API</strong> on every request</li>
+        <li>App Server validates the token signature using RSTS's public key and authorises the call</li>
+      </ol>
+
+      <div class="code-block"><span class="cmt">-- RSTS authentication flow</span>
+
+  Browser ──► Web Portal ──► RSTS (OAuth2 /authorize)
+                                  │
+                              AD/LDAP validation
+                                  │
+                              JWT issued
+                                  │
+  Browser ◄── Web Portal ◄── JWT token
+       │
+       ▼
+  App Server API (JWT validated against RSTS public key)
+       │
+       ▼
+  SQL Database (identity data returned)</div>
+
+      <h3 style="margin:20px 0 8px">RSTS Configuration Files</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>File / Location</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>%ProgramFiles%\One Identity\One Identity Manager\RSTS\appconfig.json</code></td>
+              <td>Main RSTS config: App Server URL, token lifetime, allowed redirect URIs, identity providers</td></tr>
+          <tr><td><code>appconfig.json → IdentityProviders</code></td>
+              <td>Defines auth sources: AD (Windows auth), LDAP bind, or external SAML2 federation</td></tr>
+          <tr><td><code>appconfig.json → Clients</code></td>
+              <td>Registered OAuth2 clients (Web Portal, API consumers) with their redirect URIs and scopes</td></tr>
+          <tr><td>RSTS Admin UI: <code>https://&lt;host&gt;/RSTS/admin</code></td>
+              <td>Browser-based admin console to add/edit identity providers and OAuth2 clients at runtime</td></tr>
+        </tbody>
+      </table></div>
 
       <div class="alert alert-warn">
         <span class="alert-icon">⚠️</span>
-        <div><strong>Key insight:</strong> The Job Server is stateless — it only reads the DBQueue.
-        This means you can run multiple Job Servers for load balancing and high availability.</div>
+        <div><strong>Common RSTS pitfall:</strong> If the Web Portal redirect URI in RSTS's client registration
+        does not exactly match the portal's public URL (including trailing slash), users will receive an
+        "invalid_redirect_uri" OAuth2 error after login. Always update RSTS client config when changing
+        the portal's hostname or SSL certificate.</div>
       </div>
 
-      <!-- 4 Ports -->
-      <h2 id="ports" style="margin:32px 0 12px;color:var(--brand-dark)">4. Ports &amp; Communication</h2>
+      <!-- 4 Crypto Service -->
+      <h2 id="crypto" style="margin:32px 0 12px;color:var(--brand-dark)">4. Crypto Service &amp; Key Management</h2>
+      <p>The <strong>Crypto Service</strong> (also called the <em>One Identity Manager Crypto Service</em> or
+         <em>OneIM Crypto</em>) is a Windows service responsible for managing the encryption keys that protect
+         sensitive data in the 1IM SQL database — including connector passwords, SMTP credentials, and API secrets
+         stored in the <code>DialogConfig</code> table.</p>
+
+      <h3 style="margin:20px 0 8px">What the Crypto Service Protects</h3>
       <div class="table-wrap"><table>
-        <thead><tr><th>Port</th><th>Protocol</th><th>Used By</th></tr></thead>
+        <thead><tr><th>Data Type</th><th>Where Stored</th><th>Why Encrypted</th></tr></thead>
         <tbody>
-          <tr><td>1433</td><td>TCP</td><td>SQL Server (default)</td></tr>
-          <tr><td>1880</td><td>HTTP/S</td><td>Job Server HTTP endpoint</td></tr>
-          <tr><td>8182</td><td>HTTP/S</td><td>Application Server (default)</td></tr>
-          <tr><td>443 / 80</td><td>HTTPS</td><td>Web Portal (IIS)</td></tr>
-          <tr><td>389 / 636</td><td>LDAP/S</td><td>Active Directory connector</td></tr>
+          <tr><td>Connector service account passwords (AD, SAP, LDAP)</td><td>Sync project in SQL</td><td>Prevent plaintext credentials in DB backups</td></tr>
+          <tr><td>Application Server connection string to SQL</td><td>appconfig.json / registry</td><td>Protect DB credentials on disk</td></tr>
+          <tr><td>SMTP relay credentials for email notifications</td><td>DialogConfig table</td><td>Prevent credential exposure in DB</td></tr>
+          <tr><td>Azure AD client secrets for AAD connector</td><td>Sync project in SQL</td><td>Protect OAuth2 secrets</td></tr>
+          <tr><td>Custom script-level secrets stored via StoreSecret()</td><td>Custom DB columns</td><td>Protect any dev-stored secrets</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 style="margin:20px 0 8px">Key Architecture</h3>
+      <p>1IM uses a <strong>two-level key hierarchy</strong>:</p>
+      <ol>
+        <li><strong>Master Key</strong> — stored in the Windows DPAPI (Data Protection API) of the Crypto Service host machine. This key never leaves the server. If this server is lost without backup, encrypted secrets cannot be recovered.</li>
+        <li><strong>Data Encryption Keys (DEK)</strong> — symmetric AES keys, encrypted by the Master Key, stored in the SQL database. Used to encrypt/decrypt individual sensitive fields.</li>
+      </ol>
+      <div class="alert alert-danger">
+        <span class="alert-icon">🔴</span>
+        <div><strong>Critical:</strong> Before decommissioning the Crypto Service host, always export the Master Key
+        using the 1IM Configuration Editor. Without this export, all connector passwords and secrets will be
+        permanently unreadable after migration.</div>
+      </div>
+
+      <!-- 5 Architecture Diagram -->
+      <h2 id="architecture-diagram" style="margin:32px 0 12px;color:var(--brand-dark)">5. Full Architecture Diagram</h2>
+      <p>The diagram below shows all components and their communication paths in a production 1IM deployment:</p>
+      <div class="code-block"><span class="cmt">-- Production Architecture (all tiers)</span>
+
+  ┌─────────────────────────────────────────────────────────┐
+  │                    CLIENT TIER                          │
+  │  [Browser]        [Manager.exe]     [Designer.exe]      │
+  │  Web Portal       Admin GUI         Config IDE          │
+  └────┬──────────────────┬──────────────────┬─────────────┘
+       │ HTTPS/JWT         │ SQL direct        │ SQL direct
+       │                   │                   │
+  ┌────▼──────────────┐    │                   │
+  │   MIDDLE TIER     │    │                   │
+  │  ┌─────────────┐  │    │                   │
+  │  │ App Server  │  │    │                   │
+  │  │ REST/SOAP   │  │    │                   │
+  │  │ SCIM 2.0    │  │    │                   │
+  │  └──────┬──────┘  │    │                   │
+  │  ┌──────▼──────┐  │    │                   │
+  │  │    RSTS     │  │    │                   │
+  │  │ OAuth2/OIDC │  │    │                   │
+  │  └─────────────┘  │    │                   │
+  └────────┬──────────┘    │                   │
+           │ SQL (TDS)     │ SQL (TDS)          │ SQL (TDS)
+           └───────────────┴───────────────┐    │
+                                           │    │
+  ┌────────────────────────────────────────▼────▼──────────┐
+  │                    DATA TIER                            │
+  │  ┌─────────────────────────────────────────────────┐   │
+  │  │           SQL Server (MS SQL 2016–2022)          │   │
+  │  │  DBQueue | Person | ADSAccount | JobQueueInfo   │   │
+  │  │  SyncProjects | Roles | Attestation | Audit     │   │
+  │  └─────────────────────────────────────────────────┘   │
+  └────────────────────────────────────────────────────────┘
+           │
+           │ DBQueue polling (TCP 1433)
+           ▼
+  ┌──────────────────────────────────────────────────────┐
+  │                 PROCESS TIER                          │
+  │  ┌──────────────┐  ┌──────────────┐  ┌────────────┐ │
+  │  │  Job Server  │  │  Job Server  │  │   Crypto   │ │
+  │  │  (Primary)   │  │  (Secondary) │  │  Service   │ │
+  │  └──────┬───────┘  └──────┬───────┘  └────────────┘ │
+  └─────────┼─────────────────┼──────────────────────────┘
+            │                 │
+            ▼                 ▼
+  ┌──────────────────────────────────────────────────────┐
+  │                TARGET SYSTEMS                         │
+  │  [Active Directory]  [Azure AD/Entra]  [SAP ECC/S4]  │
+  │  [ServiceNow]        [Exchange Online] [Salesforce]   │
+  │  [SCIM endpoints]    [Generic LDAP]    [Custom DB]    │
+  └──────────────────────────────────────────────────────┘</div>
+
+      <!-- 7 HA -->
+      <h2 id="ha" style="margin:32px 0 12px;color:var(--brand-dark)">7. High Availability &amp; Load Balancing</h2>
+      <p>Production 1IM deployments should be configured for high availability (HA) at each tier. Because
+         the architecture is explicitly decoupled via the DBQueue, HA is straightforward to implement without
+         shared state between servers.</p>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <h4>Job Server HA</h4>
+          <p>Run two or more Job Servers pointing at the same SQL database. The DBQueue uses row-level locking
+             to assign each entry to exactly one Job Server — no message duplication. Configure each Job Server
+             with a different <code>UID_Server</code> in the <code>QBMServer</code> table. Assign process chains
+             to specific servers or to "Any server" for load distribution.</p>
+          <p><strong>Failover:</strong> If one Job Server stops, entries assigned to it remain in State=1
+             (Processing) until the watchdog timer expires (~10 min) and reassigns them to another server.</p>
+        </div>
+        <div class="card">
+          <h4>Application Server HA</h4>
+          <p>Deploy two or more Application Server instances behind a load balancer (e.g. F5, NGINX, Azure
+             Application Gateway). App Server is stateless — each request is independently authenticated via
+             RSTS JWT and resolved against SQL. Session affinity (sticky sessions) is <em>not</em> required.</p>
+          <p><strong>Health endpoint:</strong> <code>GET https://&lt;appserver&gt;/AppServer/imx/ping</code>
+             returns HTTP 200 when healthy. Use this as the load balancer health probe.</p>
+        </div>
+        <div class="card">
+          <h4>SQL Server HA</h4>
+          <p>Use SQL Server Always On Availability Groups or Failover Cluster Instances. 1IM connects to SQL
+             using a standard connection string — point it at the AG listener DNS name so failover is
+             transparent. Synchronous replication is recommended for the primary replica pair.</p>
+        </div>
+        <div class="card">
+          <h4>Web Portal &amp; RSTS HA</h4>
+          <p>Both are IIS-hosted applications and can be deployed on multiple IIS nodes behind a load balancer.
+             RSTS requires that all nodes share the same signing key (configure a shared <code>DataProtection</code>
+             keyring in appconfig.json pointing to a network share or Azure Key Vault). Without a shared keyring,
+             RSTS JWT tokens signed by Node A will be rejected by Node B.</p>
+        </div>
+      </div>
+
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div><strong>Crypto Service in HA:</strong> The Crypto Service does not support active-active clustering.
+        Run it on a single dedicated host. If that host fails, restore the Master Key backup to a standby host
+        and update the Job Server config to point to the new Crypto Service host. Target RTO is typically
+        15–30 minutes with a tested recovery runbook.</div>
+      </div>
+
+      <!-- 8 REST API -->
+      <h2 id="api" style="margin:32px 0 12px;color:var(--brand-dark)">8. REST API &amp; SCIM Interface</h2>
+      <p>The Application Server exposes two programmatic interfaces for integration and automation:</p>
+
+      <h3 style="margin:20px 0 8px">8.1 Application Server REST API</h3>
+      <p>The 1IM REST API is a full CRUD interface over all database objects. It follows OData v4 conventions
+         and supports filtering, sorting, paging, and relationship expansion.</p>
+      <div class="code-block"><span class="cmt">-- Example REST API calls</span>
+
+<span class="cmt">-- Get all active persons (filter by IsInActive)</span>
+GET https://appserver:8182/AppServer/portal/person?filter=IsInActive%3D0
+
+<span class="cmt">-- Get a specific person by UID</span>
+GET https://appserver:8182/AppServer/portal/person/&lt;UID_Person&gt;
+
+<span class="cmt">-- Create a new IT Shop request (PersonWantsOrg)</span>
+POST https://appserver:8182/AppServer/portal/itshop/requests
+Content-Type: application/json
+Authorization: Bearer &lt;JWT from RSTS&gt;
+{
+  "UID_AccProduct": "&lt;service-item-uid&gt;",
+  "OrderReason": "Required for project X"
+}
+
+<span class="cmt">-- Swagger/OpenAPI docs available at:</span>
+GET https://appserver:8182/AppServer/swagger/index.html</div>
+
+      <h3 style="margin:20px 0 8px">8.2 SCIM 2.0 Inbound Endpoint</h3>
+      <p>The Application Server also hosts a <strong>SCIM 2.0</strong> endpoint, which allows external HR systems,
+         IDPs, and cloud platforms to push identity data directly into 1IM using the industry-standard SCIM protocol
+         — without needing a custom connector.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>SCIM Resource</th><th>1IM Object</th><th>Supported Operations</th></tr></thead>
+        <tbody>
+          <tr><td>Users</td><td>Person</td><td>GET, POST, PUT, PATCH, DELETE</td></tr>
+          <tr><td>Groups</td><td>BaseTree (Org/Role)</td><td>GET, POST, PUT, PATCH, DELETE</td></tr>
+          <tr><td>EnterpriseUser (extension)</td><td>Person + HR attributes</td><td>GET, POST, PATCH</td></tr>
+        </tbody>
+      </table></div>
+      <p>SCIM endpoint base URL: <code>https://&lt;appserver&gt;/AppServer/scim/v2/</code></p>
+
+      <h3 style="margin:20px 0 8px">8.3 PowerShell Module</h3>
+      <p>The <code>OneIdentity.IdentityManager.PS</code> PowerShell module wraps the REST API for scripted
+         administration and automation. Useful for bulk operations, CI/CD pipelines, and scheduled tasks.</p>
+      <div class="code-block"><span class="cmt"># Install and use the 1IM PowerShell module</span>
+Install-Module -Name OneIdentity.IdentityManager.PS
+
+<span class="cmt"># Connect to the Application Server</span>
+Connect-IdentityManager -BaseUrl "https://appserver:8182/AppServer" `
+                        -ClientId "powershell" `
+                        -ClientSecret "secret"
+
+<span class="cmt"># Query all persons with a last name containing "Smith"</span>
+Get-IdentityManagerObject -Type "Person" -Filter "LastName LIKE '%Smith%'"
+
+<span class="cmt"># Update a person's department</span>
+Set-IdentityManagerObject -Type "Person" -Identity "&lt;UID&gt;" `
+                          -Properties @{UID_Department = "&lt;dept-uid&gt;"}</div>
+
+      <!-- 9 Ports -->
+      <h2 id="ports" style="margin:32px 0 12px;color:var(--brand-dark)">9. Ports &amp; Communication</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Port</th><th>Protocol</th><th>Direction</th><th>Used By</th></tr></thead>
+        <tbody>
+          <tr><td><strong>1433</strong></td><td>TCP</td><td>Job Server/App Server/Clients → SQL</td><td>SQL Server (default TDS port)</td></tr>
+          <tr><td><strong>1880</strong></td><td>HTTP/S</td><td>Internal</td><td>Job Server HTTP service endpoint (internal health/communication)</td></tr>
+          <tr><td><strong>8182</strong></td><td>HTTP/S</td><td>Clients → App Server</td><td>Application Server REST API (default; change in IIS bindings)</td></tr>
+          <tr><td><strong>443 / 80</strong></td><td>HTTPS/HTTP</td><td>Browser → Web Portal / RSTS</td><td>Web Portal (IIS), RSTS auth service</td></tr>
+          <tr><td><strong>389 / 636</strong></td><td>LDAP/LDAPS</td><td>Job Server → AD</td><td>Active Directory connector (LDAP/secure LDAP)</td></tr>
+          <tr><td><strong>3268 / 3269</strong></td><td>LDAP/LDAPS</td><td>Job Server → AD</td><td>AD Global Catalog queries (multi-domain forests)</td></tr>
+          <tr><td><strong>443</strong></td><td>HTTPS</td><td>Job Server → Internet</td><td>Microsoft Graph API (Azure AD connector), Salesforce, ServiceNow</td></tr>
+          <tr><td><strong>33xx / custom</strong></td><td>RFC/TCP</td><td>Job Server → SAP</td><td>SAP RFC connections (default gateway port 3300+system number)</td></tr>
+        </tbody>
+      </table></div>
+
+      <!-- 10 Upgrade -->
+      <h2 id="upgrade" style="margin:32px 0 12px;color:var(--brand-dark)">10. Upgrade &amp; Maintenance Flow</h2>
+      <p>Upgrading 1IM is a multi-step process that must follow a strict order to avoid schema conflicts and
+         service interruptions. Understanding the upgrade flow is tested in the OI-CPI exam.</p>
+
+      <div class="code-block"><span class="cmt">-- 1IM Upgrade Order (always follow this sequence)</span>
+
+  Step 1 ── BACKUP SQL DATABASE ← Do this first, every time
+         │
+  Step 2 ── Run Schema Update Tool (Configuration Wizard)
+         │   Updates DB schema to new version
+         │   Must complete before any service updates
+         │
+  Step 3 ── Compile Configuration (Designer → Database Compile)
+         │   Recompiles all process chains/scripts against new schema
+         │
+  Step 4 ── Update Crypto Service
+         │
+  Step 5 ── Update Job Server(s) (one at a time in HA)
+         │
+  Step 6 ── Update Application Server + RSTS
+         │
+  Step 7 ── Update Web Portal
+         │
+  Step 8 ── Update fat clients (Manager, Designer, Sync Editor)
+         │
+  Step 9 ── Smoke test: login, run sync, check DBQueue clears</div>
+
+      <div class="alert alert-danger">
+        <span class="alert-icon">🔴</span>
+        <div><strong>Never upgrade fat clients before the database schema.</strong> If a Designer or Manager
+        version is newer than the database schema version, it will refuse to connect. Always upgrade the
+        database first.</div>
+      </div>
+
+      <!-- 6 DBQueue Flow -->
+      <h2 id="flow" style="margin:32px 0 12px;color:var(--brand-dark)">6. DBQueue — Data &amp; Process Flow</h2>
+      <p>The <strong>DBQueue</strong> (surfaced as the <code>JobQueueInfo</code> view and <code>QBMDBQueueCurrent</code>
+         table in SQL) is the heartbeat of all 1IM automation. Every meaningful state change in the system —
+         a Person record update, an IT Shop approval, a sync completion — writes one or more <em>process steps</em>
+         into the DBQueue. The Job Server reads these steps and executes them.</p>
+
+      <h3 style="margin:20px 0 8px">Step-by-Step Flow: Joiner Provisioning</h3>
+      <div class="code-block"><span class="cmt">-- Example: new hire created in HR system, provisioned to AD</span>
+
+  1. HR sync writes new Person row to SQL
+         │
+         ▼
+  2. SQL INSERT trigger raises DBQueue entry:
+     "Run process chain [Person_Insert] for UID_Person = X"
+         │
+         ▼
+  3. Job Server polls DBQueue (every few seconds):
+     - Reads the entry
+     - Identifies the process chain: Person_Insert
+         │
+         ▼
+  4. Person_Insert process chain evaluates Account Definitions:
+     - "This person needs an AD account in corp.com domain"
+     - Writes another DBQueue entry: "Provision ADSAccount for Person X"
+         │
+         ▼
+  5. Job Server picks up ADSAccount provisioning step:
+     - Calls AD connector (LDAP)
+     - Creates user object in correct OU
+     - Sets attributes (sAMAccountName, mail, manager, etc.)
+         │
+         ▼
+  6. AD account created ✓
+     DBQueue entry marked complete ✓
+     Audit record written to QBMHistoryLog ✓</div>
+
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div><strong>Monitoring tip:</strong> Run <code>SELECT State, COUNT(*) FROM JobQueueInfo GROUP BY State</code>
+        in SQL to see DBQueue health. States: <strong>0=Waiting</strong>, <strong>1=Processing</strong>,
+        <strong>2=Error</strong>, <strong>3=Frozen</strong>. A large number of State=2 rows indicates
+        processing failures needing investigation.</div>
+      </div>
+
+      <h3 style="margin:20px 0 8px">DBQueue Key Columns</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Column</th><th>Type</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>UID_Job</code></td><td>GUID</td><td>Unique ID of this queue entry</td></tr>
+          <tr><td><code>JobChainName</code></td><td>varchar</td><td>Process chain to execute (e.g. "Person_PersonUpdate")</td></tr>
+          <tr><td><code>State</code></td><td>int</td><td>0=Waiting, 1=Running, 2=Error, 3=Frozen, 4=Finished</td></tr>
+          <tr><td><code>UID_Server</code></td><td>GUID</td><td>Which Job Server is assigned to process this entry</td></tr>
+          <tr><td><code>TaskName</code></td><td>varchar</td><td>Specific step name within the process chain</td></tr>
+          <tr><td><code>ErrorMessages</code></td><td>nvarchar</td><td>Error detail if State=2 or 3</td></tr>
+          <tr><td><code>InsertTime</code></td><td>datetime</td><td>When the entry was created</td></tr>
+          <tr><td><code>ProcessingTime</code></td><td>datetime</td><td>When execution started</td></tr>
         </tbody>
       </table></div>
 
       <!-- QUIZ -->
-      <h2 id="quiz" style="margin:32px 0 12px;color:var(--brand-dark)">5. Quiz — Check Your Knowledge</h2>
+      <h2 id="quiz" style="margin:32px 0 12px;color:var(--brand-dark)">11. Quiz — Check Your Knowledge</h2>
       <div id="quizStep1"></div>
 
       <!-- Navigation -->
@@ -181,37 +580,45 @@
 <script>
 IDAM.renderQuiz('quizStep1', [
   { q: "Which component in 1IM polls the DBQueue table and executes process steps?",
-    options: ["Application Server","Job Server","Manager Client","Web Portal"],
+    options: ["Application Server","Job Server","Crypto Service","Web Portal"],
     answer: 1,
-    explanation: "The Job Server is a Windows service that continuously polls the DBQueue table and executes process steps — provisioning, notifications, sync workflows, etc." },
-  { q: "Which SQL table drives all automation in One Identity Manager?",
+    explanation: "The Job Server is a Windows service that continuously polls the DBQueue (JobQueueInfo) table and executes every process step — provisioning, notifications, sync workflows, scheduled tasks." },
+  { q: "Which SQL view/table is the DBQueue in One Identity Manager?",
     options: ["Person","ADSAccount","JobQueueInfo","BaseTree"],
     answer: 2,
-    explanation: "JobQueueInfo is the DBQueue table. Every object change raises an entry here; the Job Server reads and executes these entries as process steps." },
-  { q: "In what order should 1IM components be installed?",
-    options: ["Web Portal → SQL DB → Job Server → App Server","SQL DB → Job Server → App Server → Web Portal","App Server → SQL DB → Web Portal → Job Server","Job Server → SQL DB → App Server → Web Portal"],
+    explanation: "JobQueueInfo is the DBQueue view. Every object change raises one or more entries here; the Job Server reads and executes them as process steps." },
+  { q: "What is the role of RSTS in a 1IM deployment?",
+    options: ["It syncs identities to Active Directory","It is the OAuth2/OIDC authorisation server that issues JWT tokens for Web Portal and API authentication","It manages encryption keys for database secrets","It runs scheduled synchronisation jobs"],
     answer: 1,
-    explanation: "The database must exist first so all other components can connect to it. Job Server and App Server follow, then the Web Portal last." },
+    explanation: "RSTS (Redistributable Security Token Service) is 1IM's built-in OAuth2/OIDC server. The Web Portal redirects users to RSTS for login; RSTS issues a JWT that the Web Portal presents to the App Server on every request." },
+  { q: "Which 1IM component manages the encryption keys that protect connector passwords stored in the database?",
+    options: ["Job Server","Application Server","Crypto Service","RSTS"],
+    answer: 2,
+    explanation: "The Crypto Service holds the Master Key (via Windows DPAPI) and uses it to encrypt/decrypt Data Encryption Keys stored in the SQL database, which in turn protect connector passwords and secrets." },
+  { q: "In what order should 1IM components be installed?",
+    options: ["Web Portal first, then SQL DB, then Job Server","SQL DB first, then Job Server and App Server, then Web Portal last","App Server first, then SQL DB, then Web Portal","Job Server first, then SQL DB, then App Server"],
+    answer: 1,
+    explanation: "The database must exist first. Job Server and App Server install next, then Web Portal last (it depends on App Server for its REST API)." },
   { q: "Which 1IM component is the configuration IDE for process chains and scripts?",
     options: ["Manager","Synchronisation Editor","Designer","Web Portal"],
     answer: 2,
-    explanation: "Designer is the IDE where admins create and modify process chains, VB.Net scripts, mail templates, and schema extensions." },
-  { q: "What is the minimum recommended RAM for a 1IM all-in-one lab installation?",
-    options: ["4 GB","8 GB","16 GB","32 GB"],
-    answer: 2,
-    explanation: "16 GB RAM is the minimum for running SQL Server, Job Server, App Server, and Web Portal on a single machine comfortably." },
-  { q: "One Identity Manager's Web Portal is built with which frontend technology (v9.x)?",
-    options: ["React","Vue.js","Angular (TypeScript)","Blazor"],
-    answer: 2,
-    explanation: "Since v8.1 the Web Portal source (IdentityManager.Imx on GitHub) is Angular / TypeScript, replacing the legacy ASP.NET Web Designer approach." },
-  { q: "What is the primary database engine supported by One Identity Manager?",
-    options: ["Oracle DB","PostgreSQL","Microsoft SQL Server","MySQL"],
-    answer: 2,
-    explanation: "Microsoft SQL Server (2016–2022) is the only supported database backend for One Identity Manager." },
+    explanation: "Designer is the IDE for creating and modifying process chains, VB.Net scripts, mail templates, schema extensions, and UI forms." },
+  { q: "What is the correct upgrade order for 1IM?",
+    options: ["Fat clients first, then database schema","Database schema first, then services, then fat clients","Web Portal first, then Job Server, then SQL schema","Job Server first, then SQL schema, then App Server"],
+    answer: 1,
+    explanation: "Always upgrade the database schema first (Configuration Wizard), then services (Crypto, Job Server, App Server, RSTS, Web Portal), then fat clients last. Fat clients newer than the DB schema will refuse to connect." },
   { q: "What is the default port for the 1IM Application Server REST API?",
     options: ["80","443","8182","1433"],
     answer: 2,
-    explanation: "Port 8182 is the default HTTP port for the One Identity Manager Application Server (middle-tier REST/SOAP service)." }
+    explanation: "Port 8182 is the default port for the Application Server REST/SOAP middle tier. Use GET /AppServer/imx/ping on this port to health-check the App Server." },
+  { q: "In a high-availability Job Server setup, how does 1IM prevent two Job Servers from processing the same DBQueue entry?",
+    options: ["Round-robin DNS","Row-level locking in the DBQueue assigns each entry to exactly one server via UID_Server","A primary/secondary heartbeat mechanism","Separate DBQueue tables per server"],
+    answer: 1,
+    explanation: "The DBQueue uses SQL row-level locking to assign each process step to exactly one Job Server via the UID_Server column, preventing duplicate execution in multi-Job-Server deployments." },
+  { q: "What protocol does the 1IM SCIM 2.0 inbound endpoint use for authentication?",
+    options: ["Basic Auth (username/password)","API Key in header","OAuth2 Bearer JWT token issued by RSTS","Windows Integrated Authentication"],
+    answer: 2,
+    explanation: "The SCIM 2.0 endpoint on the Application Server is protected by the same OAuth2/JWT mechanism as the REST API — callers must present a Bearer token obtained from RSTS." }
 ]);
 document.querySelector('a[href="step2.html"]').addEventListener('click', function(e){
   e.preventDefault();

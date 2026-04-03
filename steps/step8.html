@@ -57,8 +57,14 @@
     <div class="toc"><h4>Contents</h4><ol>
       <li><a href="#concept">The Shopping Cart Model</a></li>
       <li><a href="#structure">Shop Structure</a></li>
+      <li><a href="#orderstate">OrderState Lifecycle</a></li>
       <li><a href="#approval">Approval Policies</a></li>
       <li><a href="#workflow">Multi-Step Approval Workflow</a></li>
+      <li><a href="#timelimited">Time-Limited Access</a></li>
+      <li><a href="#unsubscribe">Unsubscribe Workflow</a></li>
+      <li><a href="#delegation">Delegation of Approval</a></li>
+      <li><a href="#visibility">Visibility Rules</a></li>
+      <li><a href="#bundle">Bundle Service Items</a></li>
       <li><a href="#fulfillment">Automatic vs Manual Fulfillment</a></li>
       <li><a href="#quiz8">Quiz</a></li>
     </ol></div>
@@ -97,8 +103,39 @@
       </tbody>
     </table></div>
 
-    <!-- 3 Approval Policies -->
-    <h2 id="approval" style="margin:32px 0 12px;color:var(--brand-dark)">3. Approval Policies</h2>
+    <!-- 3 OrderState -->
+    <h2 id="orderstate" style="margin:32px 0 12px;color:var(--brand-dark)">3. OrderState Lifecycle</h2>
+    <p>Every IT Shop request is stored as a <code>PersonWantsOrg</code> (PWO) row. The
+    <code>OrderState</code> column tracks where the request is in its lifecycle:</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>OrderState Value</th><th>Name</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><strong>0</strong></td><td>New</td><td>Request just submitted; waiting for first approval step</td></tr>
+        <tr><td><strong>1</strong></td><td>Approved</td><td>All approval steps completed; queued for fulfillment</td></tr>
+        <tr><td><strong>2</strong></td><td>Assigned</td><td>Entitlement provisioned to the target system — access active</td></tr>
+        <tr><td><strong>3</strong></td><td>Pending Renewal</td><td>Time-limited access approaching expiry; renewal request raised</td></tr>
+        <tr><td><strong>4</strong></td><td>Unsubscribe pending</td><td>User or admin submitted a removal request; awaiting approval</td></tr>
+        <tr><td><strong>5</strong></td><td>Unsubscribed</td><td>Removal approved; entitlement deprovisioned from target</td></tr>
+        <tr><td><strong>6</strong></td><td>Denied</td><td>Request rejected by an approver; access not granted</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="code-block"><span class="cmt">-- SQL: show all active IT Shop assignments for a person</span>
+<span class="kw">SELECT</span>
+    p.Lastname, p.Firstname,
+    ap.Ident_AccProduct  <span class="kw">AS</span> ServiceItem,
+    pwo.OrderState,
+    pwo.XDateInserted    <span class="kw">AS</span> RequestDate,
+    pwo.ValidUntil       <span class="kw">AS</span> ExpiresOn
+<span class="kw">FROM</span>   PersonWantsOrg pwo
+<span class="kw">JOIN</span>   Person     p   <span class="kw">ON</span> p.UID_Person    = pwo.UID_Person
+<span class="kw">JOIN</span>   AccProduct ap   <span class="kw">ON</span> ap.UID_AccProduct = pwo.UID_AccProduct
+<span class="kw">WHERE</span>  p.CentralAccount = <span class="fn">'jsmith'</span>
+<span class="kw">AND</span>    pwo.OrderState   = <span class="fn">2</span>   <span class="cmt">-- Assigned (active)</span></div>
+
+    <!-- 4 Approval Policies -->
+    <h2 id="approval" style="margin:32px 0 12px;color:var(--brand-dark)">4. Approval Policies</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Policy Type</th><th>Who Approves</th><th>Use Case</th></tr></thead>
       <tbody>
@@ -110,36 +147,130 @@
       </tbody>
     </table></div>
 
-    <!-- 4 Workflow -->
-    <h2 id="workflow" style="margin:32px 0 12px;color:var(--brand-dark)">4. Multi-Step Approval Workflow</h2>
+    <!-- 5 Workflow -->
+    <h2 id="workflow" style="margin:32px 0 12px;color:var(--brand-dark)">5. Multi-Step Approval Workflow</h2>
     <div class="code-block"><span class="cmt">-- Multi-step approval: "Privileged AD Admin Group"</span>
 
-  User submits request  →  PersonWantsOrg record created
+  User submits request  →  PersonWantsOrg created (OrderState=0)
          │
          ▼
   <span class="fn">Step 1</span>: Line Manager (UID_PersonHead)
-         │ Approve ↓        Reject → Request denied + notification
+         │ Approve ↓        Reject → OrderState=6 + notification
          ▼
   <span class="fn">Step 2</span>: Security Team (Application Role: Security Admins)
-         │ Approve ↓        Reject → Request denied + notification
+         │ Approve ↓        Reject → OrderState=6 + notification
          ▼
   <span class="fn">Step 3</span>: Service Item Product Owner
-         │ Approve ↓
+         │ Approve ↓        OrderState=1 (Approved)
          ▼
-  <span class="fn">Fulfillment</span>: 1IM provisions AD group membership
+  <span class="fn">Fulfillment</span>: 1IM provisions AD group membership → OrderState=2
          │
          ▼
   Requestor notified — access granted</div>
-
     <div class="alert alert-warn">
       <span class="alert-icon">⚠️</span>
       <div>Configure <strong>escalation</strong> on each approval step — if an approver doesn't respond
       within N days, the request auto-escalates to their manager or times out. Missed approvals create
-      compliance risk.</div>
+      compliance risk and SLA breaches.</div>
     </div>
 
-    <!-- 5 Fulfillment -->
-    <h2 id="fulfillment" style="margin:32px 0 12px;color:var(--brand-dark)">5. Automatic vs Manual Fulfillment</h2>
+    <!-- 6 Time-Limited -->
+    <h2 id="timelimited" style="margin:32px 0 12px;color:var(--brand-dark)">6. Time-Limited Access</h2>
+    <p>Service items can be configured to grant access for a fixed duration —
+    after which 1IM automatically initiates removal without any human action.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Configuring time-limited access</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In Manager: open the service item (<code>AccProduct</code>) → <strong>Properties → Validity</strong> tab.</li>
+      <li>Set <strong>Maximum validity period</strong> (e.g. 90 days).</li>
+      <li>Optionally allow users to set their own validity (up to the maximum).</li>
+      <li>Set <strong>Renewal</strong>: allow the user to request renewal before expiry (creates a new PWO).</li>
+    </ol>
+    <p>The <code>PersonWantsOrg.ValidUntil</code> column stores the expiry date. The
+    <strong>"Check for expired IT Shop assignments"</strong> scheduled task runs nightly and
+    deprovisions any row where <code>ValidUntil &lt; TODAY</code> and <code>OrderState = 2</code>.</p>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>Time-limited access is essential for contractor access and temporary project roles.
+      Pair it with an attestation campaign to periodically confirm the access is still needed.</div>
+    </div>
+
+    <!-- 7 Unsubscribe -->
+    <h2 id="unsubscribe" style="margin:32px 0 12px;color:var(--brand-dark)">7. Unsubscribe Workflow</h2>
+    <p>When a user (or their manager) no longer needs an IT Shop-granted entitlement, they
+    submit an <strong>Unsubscribe</strong> request. This is the formal removal path for IT Shop
+    access — it creates a new approval chain before deprovisioning.</p>
+
+    <ol style="margin:8px 0 16px 24px;line-height:2">
+      <li>User navigates to <strong>My Requests → Active</strong> in the Web Portal.</li>
+      <li>Clicks <strong>Unsubscribe</strong> next to the relevant item.</li>
+      <li>The PWO <code>OrderState</code> moves to <strong>4 (Unsubscribe pending)</strong>.</li>
+      <li>If the service item requires unsubscribe approval, the approver gets an inbox task.</li>
+      <li>On approval (or if auto-approved), OrderState moves to <strong>5 (Unsubscribed)</strong>
+          and 1IM deprovisions the entitlement from the target system.</li>
+    </ol>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>Administrators can also unsubscribe on behalf of a user via Manager → IT Shop →
+      select person → right-click active request → <strong>Unsubscribe</strong>. Useful for
+      leaver scenarios where the user no longer has Web Portal access.</div>
+    </div>
+
+    <!-- 8 Delegation -->
+    <h2 id="delegation" style="margin:32px 0 12px;color:var(--brand-dark)">8. Delegation of Approval</h2>
+    <p>Approvers can temporarily delegate their approval responsibilities to a colleague —
+    for example, during leave. 1IM supports two delegation modes:</p>
+
+    <div class="grid-2" style="gap:16px;margin-bottom:16px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Absence-based delegation</h3>
+        <p>Set an out-of-office period in Manager → Person → <strong>Absence delegation</strong> tab.
+        While the period is active, all approval tasks are automatically routed to the delegate.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>Manual delegation</h3>
+        <p>Approver explicitly assigns a specific approval task to another person in their inbox
+        (<strong>Delegate</strong> action). Useful for one-off cases without setting an absence period.</p>
+      </div>
+    </div>
+
+    <!-- 9 Visibility Rules -->
+    <h2 id="visibility" style="margin:32px 0 12px;color:var(--brand-dark)">9. Visibility Rules</h2>
+    <p>Visibility rules control which users can <em>see</em> a service item in the shop catalogue.
+    Without a visibility rule, all users see all items — which is often undesirable.</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Rule Type</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>SQL condition on AccProduct</strong></td>
+          <td>Show "SAP Finance Module" only to persons where <code>UID_Department = '&lt;FinanceDeptGUID&gt;'</code></td>
+        </tr>
+        <tr>
+          <td><strong>Requestable by others</strong></td>
+          <td>Manager can request items for their direct reports; not just self-service</td>
+        </tr>
+        <tr>
+          <td><strong>Max quantity</strong></td>
+          <td>A service item can only be requested once per person (prevents duplicate requests)</td>
+        </tr>
+      </tbody>
+    </table></div>
+
+    <!-- 10 Bundle -->
+    <h2 id="bundle" style="margin:32px 0 12px;color:var(--brand-dark)">10. Bundle Service Items</h2>
+    <p>A <strong>bundle</strong> (also called a <em>service bundle</em>) groups multiple service items
+    that are typically requested together into a single click. For example, a "New Developer Onboarding"
+    bundle might include: GitHub access, Jira access, VPN access, and development VM access.</p>
+    <ul style="margin:8px 0 16px 24px;line-height:2">
+      <li>Create a parent service item marked as a bundle.</li>
+      <li>Add child service items to it.</li>
+      <li>When a user requests the bundle, 1IM creates a PWO for each child item automatically.</li>
+      <li>Each child can have its own approval policy — or inherit from the bundle.</li>
+    </ul>
+
+    <!-- 11 Fulfillment -->
+    <h2 id="fulfillment" style="margin:32px 0 12px;color:var(--brand-dark)">11. Automatic vs Manual Fulfillment</h2>
     <div class="grid-2" style="gap:16px">
       <div class="card" style="border-left:4px solid var(--success)">
         <h3>Automatic Fulfillment</h3>
@@ -158,7 +289,7 @@
     </div>
 
     <!-- QUIZ -->
-    <h2 id="quiz8" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <h2 id="quiz8" style="margin:32px 0 12px;color:var(--brand-dark)">12. Quiz</h2>
     <div id="quizStep8"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -193,7 +324,11 @@ IDAM.renderQuiz('quizStep8', [
   { q: "Which column on PersonWantsOrg tracks the current approval state?",
     options: ["IsApproved","PWODecisionType","OrderState","UID_Org"],
     answer: 2,
-    explanation: "OrderState tracks where the request is in its lifecycle (e.g. Requested, Approved, Assigned, Unsubscribe). PWODecisionType records the approval decision type." },
+    explanation: "OrderState tracks where the request is in its lifecycle (e.g. 0=New, 1=Approved, 2=Assigned, 4=Unsubscribe pending, 5=Unsubscribed, 6=Denied)." },
+  { q: "What does OrderState = 2 (Assigned) mean for a PersonWantsOrg row?",
+    options: ["The request is waiting for the first approver","The request has been approved but not yet provisioned","The entitlement has been fully provisioned to the target system","The user has unsubscribed from the access"],
+    answer: 2,
+    explanation: "OrderState 2 = Assigned means all approvals are complete and the entitlement is now provisioned to the target system — the access is active." },
   { q: "What is a 'Product Owner' in the context of the IT Shop?",
     options: ["The person who built the service item in Designer","A named approver responsible for approving requests for a specific service item","The Job Server account that provisions the entitlement","The Application Role that can see the service item"],
     answer: 1,
@@ -209,7 +344,11 @@ IDAM.renderQuiz('quizStep8', [
   { q: "What is the difference between Automatic and Manual fulfillment in the IT Shop?",
     options: ["Automatic requires IT approval; Manual skips approval","Automatic provisions via a 1IM connector; Manual creates a task for a human to fulfill","Manual means the user must install the software themselves","They are the same — fulfillment is always automatic after approval"],
     answer: 1,
-    explanation: "Automatic fulfillment = 1IM directly provisions via a connector after approval. Manual fulfillment = a task is generated for a human operator to take action on a system 1IM cannot provision." }
+    explanation: "Automatic fulfillment = 1IM directly provisions via a connector after approval. Manual fulfillment = a task is generated for a human operator to take action on a system 1IM cannot provision." },
+  { q: "Which column on PersonWantsOrg stores the expiry date for a time-limited access grant?",
+    options: ["OrderState","XDateInserted","ValidUntil","ExpiryDate"],
+    answer: 2,
+    explanation: "PersonWantsOrg.ValidUntil stores the expiry date for time-limited access. The 'Check for expired IT Shop assignments' scheduled task deprovisions rows where ValidUntil < TODAY and OrderState = 2." }
 ]);
 document.getElementById('nextBtn8').addEventListener('click', function(e){
   e.preventDefault(); IDAM.saveProgress('step8',100);

@@ -29,55 +29,178 @@
 <div class="container" style="padding:40px 24px;max-width:860px">
 
   <h2>1 — Connector Setup (RFC)</h2>
-  <div class="table-wrap" style="margin-bottom:28px"><table>
+  <p>The 1IM SAP connector communicates via <strong>RFC (Remote Function Call)</strong> — SAP's proprietary RPC protocol. The SAP .NET Connector (NCo 3.x) library must be installed on the 1IM Job Server host and match the platform (x64).</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
     <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
     <tbody>
-      <tr><td>Connector type</td><td>SAP R/3 (RFC-based)</td></tr>
-      <tr><td>Application Server Host</td><td>SAP application server hostname or IP</td></tr>
-      <tr><td>System Number</td><td>SAP system number (e.g. <code>00</code>)</td></tr>
-      <tr><td>Client</td><td>SAP logon client (e.g. <code>100</code>)</td></tr>
-      <tr><td>RFC user account</td><td>Dedicated SAP dialog or communication user with roles S_RFC and S_USER_GRP</td></tr>
-      <tr><td>Object types</td><td>SAPUser (maps to SAP logon user), SAPRole / SAPProfile (entitlements)</td></tr>
-      <tr><td>Provisioning direction</td><td>Primarily 1IM → SAP; reconciliation reads users back from SAP</td></tr>
+      <tr><td>Connector type</td><td>SAP R/3 (RFC-based); separate connector type available for SAP HANA / IAS</td></tr>
+      <tr><td>Application Server Host</td><td>SAP application server hostname or IP; for load-balanced systems use Message Server Host instead</td></tr>
+      <tr><td>System Number</td><td>2-digit SAP instance number (e.g., <code>00</code>); determines RFC port: 3300 + sysnum</td></tr>
+      <tr><td>Client</td><td>3-digit SAP logon client (e.g., <code>100</code>); each client is an isolated business environment</td></tr>
+      <tr><td>RFC user account</td><td>Dedicated <em>Communication</em> type user (not Dialog); assign custom role with <code>S_RFC</code>, <code>S_USER_GRP</code>, <code>S_USER_AGR</code>, <code>S_USER_PRO</code> auth objects</td></tr>
+      <tr><td>Language</td><td><code>EN</code> recommended; affects role/profile description text returned by BAPIs</td></tr>
+      <tr><td>Object types</td><td><code>SAPUser</code> → SAP logon user; <code>SAPRole</code> → composite/single role; <code>SAPProfile</code> → legacy authorization profile</td></tr>
+      <tr><td>Matching rule (users)</td><td><code>BNAME</code> (SAP username) ↔ <code>SAPUser.Bname</code> (1IM); max 12 characters, uppercase</td></tr>
+      <tr><td>Provisioning direction</td><td>1IM → SAP (provisioning); SAP → 1IM (reconciliation import reads back actual state)</td></tr>
     </tbody>
   </table></div>
-
-  <h2>2 — Key SAP BAPI Function Modules</h2>
-  <div class="table-wrap" style="margin-bottom:28px"><table>
-    <thead><tr><th>BAPI / FM</th><th>Purpose</th></tr></thead>
-    <tbody>
-      <tr><td><code>BAPI_USER_GETLIST</code></td><td>Retrieve list of all SAP users (used for reconciliation / full sync)</td></tr>
-      <tr><td><code>BAPI_USER_GET_DETAIL</code></td><td>Get full details of a single SAP user including roles and profiles</td></tr>
-      <tr><td><code>BAPI_USER_CREATE1</code></td><td>Create a new SAP user account (Joiner provisioning)</td></tr>
-      <tr><td><code>BAPI_USER_CHANGE</code></td><td>Update an existing SAP user (Mover / attribute change)</td></tr>
-      <tr><td><code>BAPI_USER_LOCK</code> / <code>BAPI_USER_UNLOCK</code></td><td>Disable / re-enable a SAP account (Leaver process)</td></tr>
-      <tr><td><code>SUSR_USER_CHANGE_PASSWORD_RFC</code></td><td>Set or reset a SAP user password via RFC</td></tr>
-    </tbody>
-  </table></div>
-
-  <h2>3 — SNC (Secure Network Communications)</h2>
-  <div class="alert alert-info" style="margin-bottom:28px">
-    <span class="alert-icon">🔒</span>
-    <div>SNC encrypts RFC connections between 1IM and SAP. To enable it: set <strong>SNC Name</strong> and <strong>SNC Quality of Protection</strong> in the connector settings, install the SAP Cryptographic Library on the Job Server host, and ensure the SAP system profile parameter <code>snc/enable=1</code> is active. Required for production environments in most compliance frameworks.</div>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div>Install <strong>SAP .NET Connector 3.1</strong> (NCo) on the Job Server. Copy <code>sapnco.dll</code> and <code>sapnco_utils.dll</code> to the 1IM installation directory. Mismatched NCo version (32-bit vs 64-bit, or version mismatch with SAP kernel) is the #1 cause of RFC connection failures.</div>
   </div>
 
-  <h2>4 — Common Issues</h2>
+  <h2>2 — SAP Role vs Profile — Key Distinction</h2>
+  <p>Understanding the difference between roles and profiles is critical for correct 1IM entitlement mapping.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Object</th><th>SAP Transaction</th><th>Description</th><th>1IM Object</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Single Role</strong></td><td>PFCG</td><td>Contains authorization objects (field-value pairs). The granular unit of access control in modern SAP.</td><td><code>SAPRole</code> (RoleType = S)</td></tr>
+      <tr><td><strong>Composite Role</strong></td><td>PFCG</td><td>Container that groups multiple Single Roles. Assigned at user level; members inherit all constituent single roles.</td><td><code>SAPRole</code> (RoleType = C); child roles linked via <code>SAPRoleInSAPRole</code></td></tr>
+      <tr><td><strong>Profile</strong></td><td>SU02</td><td>Legacy method (pre-SAP 4.6). Auto-generated from roles; do not assign manually — assign the role instead.</td><td><code>SAPProfile</code>; treat as read-only in 1IM</td></tr>
+      <tr><td><strong>Authorization Object</strong></td><td>SU21</td><td>Field-level permission check (e.g., <code>S_TCODE</code> for transaction codes). Not directly managed in 1IM; controlled via roles.</td><td>Not a 1IM object — visible only in SAP</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>Best practice:</strong> Assign only <em>Composite Roles</em> or <em>Single Roles</em> through 1IM. Never assign profiles directly (legacy path). Map each business function to one Composite Role; group Composite Roles into 1IM System Roles (ESet) for IT Shop delivery.</p>
+
+  <h2>3 — Key SAP BAPI Function Modules</h2>
+  <p>All 1IM provisioning operations call SAP's standard <strong>BAPI</strong> (Business Application Programming Interface) function modules via RFC. The connector invokes these automatically — understanding them helps with troubleshooting.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>BAPI / FM</th><th>Operation</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>BAPI_USER_GETLIST</code></td><td>Full import — list all users</td><td>Returns BNAME, LOCK_STATUS, USTYP; paginated via SELECTION_RANGE</td></tr>
+      <tr><td><code>BAPI_USER_GET_DETAIL</code></td><td>Read single user detail</td><td>Returns address, logon data, roles (ACTIVITYGROUPS), profiles; core of delta reconciliation</td></tr>
+      <tr><td><code>BAPI_USER_CREATE1</code></td><td>Create new SAP user (Joiner)</td><td>Set LOGONDATA.USTYP='A' (dialog) or 'C' (communication); ALIAS recommended</td></tr>
+      <tr><td><code>BAPI_USER_CHANGE</code></td><td>Update attributes (Mover)</td><td>Only changed fields sent; use LOGONDATA_X / ADDRESS_X bitmask tables to mark changed fields</td></tr>
+      <tr><td><code>BAPI_USER_LOCK</code></td><td>Lock/disable account (Leaver)</td><td>Sets administrator lock bit; user cannot log on</td></tr>
+      <tr><td><code>BAPI_USER_UNLOCK</code></td><td>Unlock / re-enable account (Re-hire)</td><td>Clears administrator lock; keeps all roles intact</td></tr>
+      <tr><td><code>BAPI_USER_ACTGROUPS_ASSIGN</code></td><td>Assign roles to user</td><td>Replaces all current role assignments atomically; pass full desired role list</td></tr>
+      <tr><td><code>BAPI_USER_PROFILES_ASSIGN</code></td><td>Assign profiles (legacy)</td><td>Avoid — use role assignment instead; kept for backward compatibility</td></tr>
+      <tr><td><code>SUSR_USER_CHANGE_PASSWORD_RFC</code></td><td>Reset/set password</td><td>Not a BAPI — FM call; requires <code>S_USER_GRP</code> ACTVT 05; force change on next logon via BAPI_USER_CHANGE LOGONDATA.CODVN='A'</td></tr>
+      <tr><td><code>SUSR_SHOW_USER_PRIVS</code></td><td>Show effective authorisations</td><td>Used in SU53 analysis; helps diagnose missing auth objects after role assignment</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>4 — SNC (Secure Network Communications)</h2>
+  <p>SNC encrypts and optionally authenticates RFC connections between the 1IM Job Server and the SAP application server. Required in regulated environments (SOX, PCI-DSS).</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>SNC Parameter</th><th>Value</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>SNC Name (connector)</td><td><code>p:CN=1IM_Service,O=Company,C=AU</code></td><td>Must match DN in SAP ACL entry; format is <code>p:</code> prefix + X.500 DN</td></tr>
+      <tr><td>SNC Quality of Protection</td><td>9 (Maximum)</td><td>1=Auth, 2=Integrity, 3=Encrypt; use 9 for production</td></tr>
+      <tr><td>SAP Profile Parameter</td><td><code>snc/enable = 1</code></td><td>Set in SAP instance profile; requires system restart</td></tr>
+      <tr><td>Crypto Library Path (Job Server)</td><td><code>C:\SAP\sapcrypto.dll</code></td><td>Set <code>SNC_LIB</code> environment variable; must match SAP kernel bitness</td></tr>
+      <tr><td>PSE (Personal Security Environment)</td><td>Job Server certificate imported into SAP's PSE via STRUST</td><td>Exchange public keys bidirectionally; no password transmitted</td></tr>
+    </tbody>
+  </table></div>
+  <div class="alert alert-warning">
+    <span class="alert-icon">⚠️</span>
+    <div>SNC handshake failures produce a cryptic RFC error <em>"Partner not trusted"</em>. Check: (1) SNC name exact match in SAP ACL (transaction SNCA); (2) Crypto library 64-bit if Job Server is 64-bit; (3) <code>SNC_LIB</code> environment variable set at system level, not user level.</div>
+  </div>
+
+  <h2>5 — CUA (Central User Administration)</h2>
+  <p>In SAP landscapes with multiple systems (ECC, BW, CRM), CUA provides a single point of user administration. A <em>Central System</em> distributes user and role assignments to <em>Child Systems</em> via ALE/IDocs.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>CUA Concept</th><th>Description</th><th>1IM Impact</th></tr></thead>
+    <tbody>
+      <tr><td>Central System</td><td>Master source; all user creates/changes originate here</td><td>Connect 1IM only to the Central System; do not connect 1IM directly to child systems</td></tr>
+      <tr><td>Child System</td><td>Receives user data via RFC distribution; can have system-local roles</td><td>Child system roles appear in the Central System role list via CUA — assign through 1IM → Central System BAPI calls</td></tr>
+      <tr><td>SCUA transaction</td><td>SAP UI to configure CUA landscape; shows distribution status per child system</td><td>Use to verify user distribution succeeded after 1IM provisioning</td></tr>
+      <tr><td>Distribution model</td><td>ALE message type USCLONE (user clone) distributes to children</td><td>Provisioning delays are possible; allow a sync window before verification</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>6 — SAP HANA vs ECC / S/4HANA</h2>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Platform</th><th>Connector Used</th><th>Auth Model</th><th>Key Difference</th></tr></thead>
+    <tbody>
+      <tr><td>SAP ECC / S/4HANA (ABAP)</td><td>SAP R/3 RFC connector</td><td>ABAP roles &amp; profiles via BAPI</td><td>Traditional role-based; all operations via RFC/BAPI</td></tr>
+      <tr><td>SAP HANA DB (standalone)</td><td>SAP HANA connector (JDBC/ODBC)</td><td>HANA roles (schema-level, analytic privileges)</td><td>SQL-based provisioning via <code>CREATE USER</code>, <code>GRANT ROLE</code>; no RFC</td></tr>
+      <tr><td>SAP IAS (Identity Auth Service)</td><td>SCIM 2.0 connector or native IAS connector</td><td>Cloud identity federation; SAML/OIDC apps</td><td>REST API; users are cloud-only; manages SSO app assignments</td></tr>
+      <tr><td>SAP GRC Access Control</td><td>Integration via GRC APIs or middleware</td><td>Risk-based access; SOD rules in GRC</td><td>1IM can push role requests to GRC for approval; GRC enforces SoD</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>7 — Indirect Role Assignment via Positions</h2>
+  <p>SAP supports assigning roles to <em>Positions</em> (Org Management objects) rather than directly to users. When a user is assigned to a Position, they inherit its roles automatically. 1IM can leverage this via HR→SAP OM integration.</p>
+  <ol style="line-height:2;margin-bottom:16px">
+    <li>In SAP PPOME (Org Management), positions are linked to jobs and org units.</li>
+    <li>Roles assigned to a Position (object type S) via transaction PFCG inheritance settings.</li>
+    <li>When 1IM provisions a user to a Position (PERNR → Position assignment), SAP OM automatically inherits the position's roles.</li>
+    <li>In 1IM: map <code>Person.PrimaryDepartment</code> → SAP Position ID via a custom VB.Net mapping script.</li>
+    <li>Use <code>BAPI_HRMASTER_SAVE_REPL_MULT</code> to update SAP HR master data position assignment.</li>
+  </ol>
+
+  <h2>8 — License Type Mapping</h2>
+  <p>SAP measures system usage via <strong>User Types</strong> (USTYP) which map to named user license categories. 1IM must set the correct USTYP during provisioning to ensure accurate license compliance reporting (LAW — License Audit Workbench).</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>USTYP Value</th><th>SAP User Type</th><th>License Category</th><th>When to Use</th></tr></thead>
+    <tbody>
+      <tr><td>A</td><td>Dialog</td><td>Professional / Named User</td><td>Regular employees who interactively log on to SAP GUI or Fiori</td></tr>
+      <tr><td>B</td><td>BDC (Background)</td><td>Limited Professional</td><td>Batch Data Communication programs; no interactive dialog</td></tr>
+      <tr><td>C</td><td>Communication</td><td>Technical / System</td><td>RFC service accounts; no interactive logon required</td></tr>
+      <tr><td>L</td><td>Limited</td><td>Limited User</td><td>Users with limited transaction set; lower cost license</td></tr>
+      <tr><td>S</td><td>Service</td><td>Technical</td><td>Shared service accounts for background processing</td></tr>
+      <tr><td>System</td><td>System (Y)</td><td>No license cost</td><td>Internal SAP-to-SAP RFC; not counted in LAW</td></tr>
+    </tbody>
+  </table></div>
+  <p>Set USTYP in the provisioning script: in 1IM Designer → SAPUser process → LOGONDATA.USTYP = mapped value from Person.EmployeeType or contract classification.</p>
+
+  <h2>9 — SU53 Diagnostics</h2>
+  <p>When a user reports an authorisation failure in SAP, transaction <strong>SU53</strong> shows the last failed authorization check — which object, field, and value was missing. Use this output to identify which SAP role needs to be assigned in 1IM.</p>
+  <ol style="line-height:2;margin-bottom:16px">
+    <li>User runs transaction that fails with "Not Authorized" message.</li>
+    <li>User (or admin) runs <code>SU53</code> immediately after the failure — it shows the missing auth object.</li>
+    <li>Admin checks <code>PFCG</code> to find which role contains that auth object with the correct values.</li>
+    <li>Admin assigns that role to the user via 1IM IT Shop request (not directly in SAP).</li>
+    <li>1IM provisions role → user runs <code>SU56</code> to verify new authorisation is effective.</li>
+  </ol>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div>After 1IM provisions a new role via <code>BAPI_USER_ACTGROUPS_ASSIGN</code>, the user's auth buffer in SAP must be refreshed. This happens automatically on next logon. For immediate effect, the user can log off and back on, or an admin can run <code>SU56 → Reset Authorization Buffer</code>.</div>
+  </div>
+
+  <h2>10 — Common Issues</h2>
   <div class="table-wrap" style="margin-bottom:28px"><table>
     <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
     <tbody>
-      <tr><td>RFC connection refused</td><td>Wrong system number, host, or firewall blocking port 33<em>xx</em></td><td>Verify SAP system number; open port 3300+sysnum on firewall</td></tr>
-      <tr><td>Authorisation failure on sync</td><td>RFC user missing S_RFC or S_USER_GRP authorization objects</td><td>Assign role SAP_ALL (dev) or build a minimal auth role with required auth objects</td></tr>
-      <tr><td>Role assignment not reflected</td><td>SAP role buffer not refreshed after provisioning</td><td>Add BAPI_USER_ACTGROUPS_ASSIGN call; schedule SAP role buffer sync</td></tr>
-      <tr><td>SNC handshake fails</td><td>Mismatched SNC library or wrong SNC name format</td><td>Confirm <code>p:CN=...</code> SNC name matches SAP PSE; check Crypto Library path on Job Server</td></tr>
+      <tr><td>RFC connection refused</td><td>Wrong system number or firewall blocking port 33<em>xx</em></td><td>Verify sysnum; ensure port 3300+sysnum open; check SAP <code>sm59</code> for connection test</td></tr>
+      <tr><td>Authorisation failure on import</td><td>RFC user missing <code>S_RFC</code> or <code>S_USER_GRP</code> auth objects</td><td>In SAP: <code>SU53</code> as RFC user → identify missing auth objects → assign corrected role</td></tr>
+      <tr><td>Role assignment not visible after provisioning</td><td>SAP profile/role buffer not refreshed</td><td>User re-login or admin runs <code>SU56</code> reset; also check BAPI return table for errors</td></tr>
+      <tr><td>SNC handshake fails</td><td>Mismatched SNC library or wrong SNC name format</td><td>Check <code>p:CN=...</code> SNC name matches SAP PSE (STRUST); verify crypto lib 64-bit path</td></tr>
+      <tr><td>CUA distribution delayed/failed</td><td>RFC link to child system down or ALE IDoc backlogged</td><td>Check <code>SCUA</code> distribution status; process IDocs via <code>BD87</code> on Central System</td></tr>
+      <tr><td>NCo library not found</td><td>sapnco.dll not in 1IM bin directory or wrong bitness</td><td>Copy 64-bit NCo 3.1 DLLs to 1IM installation folder; restart Job Server</td></tr>
+      <tr><td>User create fails — BNAME too long</td><td>Generated username exceeds 12 characters</td><td>Adjust username generation script in 1IM Designer; SAP BNAME max = 12 uppercase chars</td></tr>
     </tbody>
   </table></div>
 
-  <h2>5 — Diagnostic SQL</h2>
+  <h2>11 — Diagnostic SQL &amp; VB.Net Script</h2>
   <div class="code-block">
-<span class="cmt">-- Last 10 SAP sync runs</span>
-<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
-<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">WHERE</span> DisplayName <span class="kw">LIKE</span> <span class="str">'%SAP%'</span>
+<span class="cmt">-- Last 10 SAP sync runs with error count</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted, CountErrors
+<span class="kw">FROM</span> DPRProjectionHistory
+<span class="kw">WHERE</span> UID_DPRConnector <span class="kw">IN</span> (<span class="kw">SELECT</span> UID_DPRConnector <span class="kw">FROM</span> DPRConnector <span class="kw">WHERE</span> ConnectorName <span class="kw">LIKE</span> <span class="str">'%SAP%'</span>)
 <span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+
+<span class="cmt">-- SAP users not linked to a 1IM Person (orphaned)</span>
+<span class="kw">SELECT</span> Bname, LastName, FirstName, ValidTo, UserType
+<span class="kw">FROM</span> SAPUser <span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL AND</span> IsLocked = 0;
+
+<span class="cmt">-- Role assignment counts per SAP user (top 20 most privileged)</span>
+<span class="kw">SELECT TOP</span> 20 u.Bname, <span class="kw">COUNT</span>(r.UID_SAPRole) <span class="kw">AS</span> RoleCount
+<span class="kw">FROM</span> SAPUser u
+<span class="kw">JOIN</span> SAPUserInSAPRole r <span class="kw">ON</span> u.UID_SAPUser = r.UID_SAPUser
+<span class="kw">GROUP BY</span> u.Bname <span class="kw">ORDER BY</span> RoleCount <span class="kw">DESC</span>;
+  </div>
+  <div class="code-block" style="margin-top:12px">
+<span class="cmt">' VB.Net: Map Person EmployeeType to SAP USTYP in provisioning script</span>
+<span class="kw">Dim</span> empType <span class="kw">As String</span> = Value(<span class="str">"Person.EmployeeType"</span>)
+<span class="kw">Dim</span> sapUserType <span class="kw">As String</span> = <span class="str">"A"</span> <span class="cmt">' Default: Dialog</span>
+<span class="kw">Select Case</span> empType
+    <span class="kw">Case</span> <span class="str">"ServiceAccount"</span> : sapUserType = <span class="str">"C"</span>
+    <span class="kw">Case</span> <span class="str">"Contractor"</span>     : sapUserType = <span class="str">"L"</span>
+    <span class="kw">Case</span> <span class="str">"BatchProcess"</span>   : sapUserType = <span class="str">"B"</span>
+<span class="kw">End Select</span>
+<span class="kw">Return</span> sapUserType
   </div>
 
   <div style="text-align:center;margin-top:36px">

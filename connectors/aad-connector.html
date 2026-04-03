@@ -28,59 +28,160 @@
 
 <div class="container" style="padding:40px 24px;max-width:860px">
 
-  <h2>1 — Connector Setup</h2>
-  <div class="table-wrap" style="margin-bottom:28px"><table>
+  <h2>1 — App Registration &amp; Connector Setup</h2>
+  <p>The Azure AD connector authenticates to Microsoft Graph using an <strong>Entra ID App Registration</strong>. Two auth methods are supported: client secret (simpler) or certificate (more secure, recommended for production).</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
     <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
     <tbody>
       <tr><td>Connector type</td><td>Microsoft Azure Active Directory (Graph API)</td></tr>
-      <tr><td>Tenant ID</td><td>Your Azure AD tenant GUID — found in Entra ID → Overview</td></tr>
-      <tr><td>Client ID</td><td>App Registration application (client) ID</td></tr>
-      <tr><td>Client Secret</td><td>Generated under App Registration → Certificates &amp; Secrets; store in 1IM credential store</td></tr>
-      <tr><td>Object types</td><td>user, group, servicePrincipal — map to AADUser, AADGroup in 1IM</td></tr>
-      <tr><td>Matching rule</td><td>userPrincipalName (AAD) ↔ CentralAccount or mail (1IM Person)</td></tr>
+      <tr><td>Tenant ID</td><td>Your Azure AD tenant GUID — Entra ID → Overview → Tenant ID</td></tr>
+      <tr><td>Client ID</td><td>App Registration → Overview → Application (client) ID</td></tr>
+      <tr><td>Auth method</td><td><strong>Client Secret</strong>: App Reg → Certificates &amp; Secrets → New secret; store value in 1IM credential store<br/><strong>Certificate</strong>: Upload a .cer public key to App Reg; store .pfx in Windows cert store on Job Server (preferred)</td></tr>
+      <tr><td>Object types</td><td><code>user</code> → <code>AADUser</code>; <code>group</code> → <code>AADGroup</code>; <code>servicePrincipal</code> → optional for app role assignments</td></tr>
+      <tr><td>Matching rule (users)</td><td><code>userPrincipalName</code> (AAD) ↔ <code>AADUser.UserPrincipalName</code> (1IM); fallback: <code>onPremisesImmutableId</code> ↔ <code>ADSAccount.ObjectGUID</code> (Base64 encoded) for hybrid environments</td></tr>
+      <tr><td>Matching rule (groups)</td><td><code>displayName</code> (AAD) ↔ <code>AADGroup.DisplayName</code> (1IM); or <code>id</code> (AAD object GUID) for immutable matching</td></tr>
+      <tr><td>Proxy / endpoint</td><td>Leave blank for commercial tenants; set <code>https://graph.microsoft.us</code> for GCC High / DoD tenants</td></tr>
     </tbody>
   </table></div>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div><strong>Certificate vs Client Secret:</strong> Client secrets expire (max 24 months in Entra) and must be manually rotated. A certificate-based auth credential can be renewed from the Job Server cert store without touching the App Registration, making it operationally simpler at scale.</div>
+  </div>
 
   <h2>2 — Required Microsoft Graph API Permissions</h2>
-  <div class="table-wrap" style="margin-bottom:28px"><table>
-    <thead><tr><th>Permission</th><th>Type</th><th>Purpose</th></tr></thead>
+  <p>All permissions must be <strong>Application</strong> type (not Delegated) and require an Entra Global Administrator to grant admin consent. Navigate to: <em>App Registrations → Your App → API permissions → Add a permission → Microsoft Graph → Application permissions</em>.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Permission</th><th>Type</th><th>Required For</th><th>Notes</th></tr></thead>
     <tbody>
-      <tr><td><code>User.Read.All</code></td><td>Application</td><td>Read all user profiles for reconciliation</td></tr>
-      <tr><td><code>User.ReadWrite.All</code></td><td>Application</td><td>Provision / update / disable users</td></tr>
-      <tr><td><code>Group.ReadWrite.All</code></td><td>Application</td><td>Read and manage group memberships</td></tr>
-      <tr><td><code>Directory.Read.All</code></td><td>Application</td><td>Read directory objects (servicePrincipal, etc.)</td></tr>
+      <tr><td><code>User.Read.All</code></td><td>Application</td><td>Read-only reconciliation import</td><td>Minimum for import-only connectors</td></tr>
+      <tr><td><code>User.ReadWrite.All</code></td><td>Application</td><td>Provision / update / disable users</td><td>Required for joiner/mover/leaver writeback</td></tr>
+      <tr><td><code>Group.ReadWrite.All</code></td><td>Application</td><td>Read and manage group memberships</td><td>Required to add/remove members from M365/Security groups</td></tr>
+      <tr><td><code>Directory.Read.All</code></td><td>Application</td><td>Schema discovery, read service principals</td><td>Needed to enumerate all directory object types</td></tr>
+      <tr><td><code>RoleManagement.Read.All</code></td><td>Application</td><td>Read Entra built-in/custom role assignments</td><td>Required if syncing Entra RBAC role assignments to 1IM</td></tr>
+      <tr><td><code>PrivilegedAccess.Read.AzureAD</code></td><td>Application</td><td>Read Entra PIM role eligibility/assignments</td><td>Optional; for PIM-aware governance reporting</td></tr>
+      <tr><td><code>AuditLog.Read.All</code></td><td>Application</td><td>Read sign-in/audit logs for last-logon sync</td><td>Optional; used to populate <code>LastLogonDate</code></td></tr>
     </tbody>
   </table></div>
 
   <h2>3 — Delta Sync via Graph API deltaLink</h2>
-  <div class="grid-2" style="margin-bottom:28px">
+  <p>The Azure AD connector uses Microsoft Graph's <strong>delta query</strong> API to efficiently detect changes without re-reading all objects on every run.</p>
+  <div class="grid-2" style="margin-bottom:20px">
     <div class="card">
       <h3>Delta Sync</h3>
-      <p>Uses Microsoft Graph <code>/users/delta</code> endpoint. 1IM stores the <code>@odata.deltaLink</code> token after each run and sends it on the next call — only changed objects are returned. Very efficient for large tenants.</p>
+      <p>Calls <code>GET /users/delta?$deltaToken=&lt;token&gt;</code>. The connector stores the <code>@odata.deltaLink</code> token after each run. On the next call, Graph returns only objects changed since that token. A single delta page can be as small as 0 objects if nothing changed — very efficient for large tenants (100k+ accounts).</p>
+      <p><strong>Token lifetime:</strong> ~30 days of inactivity before expiry. If expired, the response contains <code>@odata.nextLink</code> instead of <code>@odata.deltaLink</code> — trigger a full sync to reset.</p>
     </div>
     <div class="card">
       <h3>Full Sync</h3>
-      <p>Discards the deltaLink and calls <code>/users</code> to page through all objects. Use after token expiry (tokens expire after ~7 days of no sync) or after bulk changes.</p>
+      <p>Discards the stored deltaLink and pages through <code>GET /users?$top=999</code> following each <code>@odata.nextLink</code> until all objects are returned. At end of last page, a new deltaLink is stored for future delta runs.</p>
+      <p><strong>When to run:</strong> Initial load, after token expiry, after bulk tenant changes (domain rename, large OU restructure), or after a connector reinstall.</p>
     </div>
   </div>
+  <div class="alert alert-warning">
+    <span class="alert-icon">⚠️</span>
+    <div>Delta tokens are <strong>per-resource-per-connector</strong>. If you add a new object type (e.g., <code>servicePrincipal</code>) to an existing connector, the delta token does not cover it — run a full sync immediately after enabling any new object type.</div>
+  </div>
 
-  <h2>4 — Common Issues</h2>
-  <div class="table-wrap" style="margin-bottom:28px"><table>
-    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <h2>4 — Hybrid AD + Azure AD Sync</h2>
+  <p>Most enterprises run <strong>hybrid identity</strong>: on-premises AD is the authoritative source, and Azure AD Connect (or Entra Cloud Sync) replicates objects to Entra ID. 1IM must handle both connectors without creating duplicate identities.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Scenario</th><th>1IM Architecture</th><th>Key Attribute</th></tr></thead>
     <tbody>
-      <tr><td>Authentication fails</td><td>Client secret expired or wrong tenant ID</td><td>Rotate secret in Entra → update 1IM credential store</td></tr>
-      <tr><td>Permission denied on write</td><td>Admin consent not granted for application permissions</td><td>Entra ID → App Registrations → API Permissions → Grant admin consent</td></tr>
-      <tr><td>Guest accounts unexpectedly synced</td><td>Default filter includes all userType values</td><td>Add sync filter: <code>userType eq 'Member'</code> in connector settings</td></tr>
-      <tr><td>Delta sync returns no changes</td><td>deltaLink token expired (&gt;7 days)</td><td>Trigger a full sync to refresh the token</td></tr>
+      <tr><td>Cloud-only users</td><td>1IM provisions directly to AAD via Graph API; no AD connector involved</td><td><code>userPrincipalName</code> is the primary identifier</td></tr>
+      <tr><td>Hybrid synced users</td><td>1IM provisions to on-prem AD; Azure AD Connect replicates to AAD automatically. AAD connector runs in <em>import-only</em> mode to read back AAD attributes (e.g., cloud SID, assignedLicenses)</td><td><code>onPremisesImmutableId</code> = Base64(objectGUID) — links on-prem AD object to AAD object</td></tr>
+      <tr><td>B2B guests</td><td>Separate AAD connector scope (filter <code>userType eq 'Guest'</code>); guest lifecycle managed via IT Shop request for external collaboration access</td><td><code>externalUserState</code> (PendingAcceptance / Accepted); <code>invitedBy</code></td></tr>
+    </tbody>
+  </table></div>
+  <p>In hybrid mode, set the AAD connector's provisioning direction to <strong>AD→1IM only</strong> for synced users to prevent 1IM from overwriting attributes that are managed by Azure AD Connect. Only cloud-only attributes (e.g., <code>usageLocation</code>, <code>assignedLicenses</code>) should be written back to AAD from 1IM.</p>
+
+  <h2>5 — AAD Group Types</h2>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Group Type</th><th>groupTypes / mailEnabled</th><th>1IM Use</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Security group</td><td><code>groupTypes: []</code>, <code>securityEnabled: true</code></td><td>Access control (app role assignments, Conditional Access)</td><td>Can have dynamic or assigned membership; no Microsoft 365 features</td></tr>
+      <tr><td>Microsoft 365 group</td><td><code>groupTypes: ["Unified"]</code>, <code>mailEnabled: true</code></td><td>Collaboration (Teams, SharePoint, Exchange shared mailbox)</td><td>Cannot be nested; must have an owner; has associated mailbox and Teams channel</td></tr>
+      <tr><td>Distribution group</td><td><code>groupTypes: []</code>, <code>mailEnabled: true</code>, <code>securityEnabled: false</code></td><td>Email distribution only — not for access control</td><td>Managed via Exchange Online; use Security group for dual purpose</td></tr>
+      <tr><td>Mail-enabled security</td><td><code>groupTypes: []</code>, <code>mailEnabled: true</code>, <code>securityEnabled: true</code></td><td>Both access control and email</td><td>Cannot be M365 group; cannot have dynamic membership</td></tr>
     </tbody>
   </table></div>
 
-  <h2>5 — Diagnostic SQL</h2>
+  <h2>6 — License Assignment</h2>
+  <p>1IM can manage Microsoft 365 license assignments via the Graph API <code>assignLicense</code> endpoint. This is typically triggered as part of the Joiner workflow.</p>
+  <div class="code-block">
+<span class="cmt">-- Map 1IM license SKU to AAD skuId (example: E3 license)</span>
+<span class="cmt">-- In 1IM Designer → AADUser object → LicenseAssignment virtual column</span>
+<span class="cmt">-- Calls Graph POST /users/{id}/assignLicense</span>
+<span class="cmt">-- skuId for M365 E3: 05e9a617-0261-4cee-bb44-138d3ef5d965</span>
+
+<span class="cmt">-- Report: users without a license assigned</span>
+<span class="kw">SELECT</span> u.UserPrincipalName, u.DisplayName
+<span class="kw">FROM</span> AADUser u
+<span class="kw">WHERE</span> u.LicenseDetail <span class="kw">IS NULL OR</span> u.LicenseDetail = <span class="str">''</span>;
+  </div>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div>Set <code>usageLocation</code> (ISO 3166-1 alpha-2 country code, e.g., <code>AU</code>) <strong>before</strong> assigning a license. The Graph API rejects license assignments for users without a usageLocation.</div>
+  </div>
+
+  <h2>7 — Entra PIM Role Management</h2>
+  <p>Privileged Identity Management (PIM) provides just-in-time role activation for Entra built-in roles. 1IM can read PIM assignments via the <code>PrivilegedAccess.Read.AzureAD</code> permission and report on standing vs eligible assignments.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>PIM Assignment Type</th><th>Description</th><th>1IM Visibility</th></tr></thead>
+    <tbody>
+      <tr><td>Eligible</td><td>User can activate the role on-demand; not currently active</td><td>Read via <code>/roleManagement/directory/roleEligibilitySchedules</code></td></tr>
+      <tr><td>Active (permanent)</td><td>Role always active — should be rare; flag in attestation</td><td>Read via <code>/roleManagement/directory/roleAssignments</code></td></tr>
+      <tr><td>Active (time-bound)</td><td>Role activated by user for a window (max 8h by default)</td><td>Read via <code>/roleManagement/directory/roleAssignmentScheduleInstances</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>8 — Token Rotation &amp; Secret Management</h2>
+  <p>Client secrets and certificates must be rotated before expiry to avoid sync outages. Build a rotation runbook:</p>
+  <ol style="line-height:2;margin-bottom:16px">
+    <li>In Entra ID → App Registrations → Certificates &amp; Secrets → create a <em>new</em> secret (overlap period)</li>
+    <li>In 1IM Manager → IT Shop or Credential Store → update connector credential with new secret value</li>
+    <li>Run a test Full Sync to confirm the new credential authenticates</li>
+    <li>Delete the old secret from Entra after confirming success</li>
+    <li>Set a calendar reminder 60 days before the new secret expires</li>
+  </ol>
+  <p>For certificate rotation: export new .pfx → import to Job Server Windows cert store → update connector to point to new thumbprint → test → remove old cert.</p>
+
+  <h2>9 — Common Issues</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td>Authentication fails (401)</td><td>Client secret expired or wrong tenant ID</td><td>Rotate secret in Entra → update 1IM credential store → test connectivity</td></tr>
+      <tr><td>Permission denied on write (403)</td><td>Admin consent not granted for application permissions</td><td>Entra ID → App Registrations → API Permissions → <em>Grant admin consent for [tenant]</em></td></tr>
+      <tr><td>Guest accounts unexpectedly synced</td><td>Default filter includes all userType values</td><td>Add sync filter: <code>userType eq 'Member'</code> in connector scope settings</td></tr>
+      <tr><td>Delta sync returns no changes</td><td>deltaLink token expired (&gt;30 days inactivity)</td><td>Trigger a Full Sync to reset and receive a new deltaLink</td></tr>
+      <tr><td>License assignment fails</td><td><code>usageLocation</code> not set on user</td><td>Set <code>usageLocation</code> attribute before license assignment in Joiner workflow</td></tr>
+      <tr><td>Hybrid user created as duplicate</td><td>AAD connector in write mode for synced users</td><td>Set AAD connector to import-only for users with <code>onPremisesSyncEnabled = true</code></td></tr>
+      <tr><td>Group membership not updating</td><td>M365 group owner required for membership changes</td><td>Ensure service principal is added as group owner, not just member; use <code>POST /groups/{id}/members</code></td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>10 — Diagnostic SQL Queries</h2>
   <div class="code-block">
 <span class="cmt">-- Last 10 Azure AD sync runs</span>
-<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
-<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">WHERE</span> DisplayName <span class="kw">LIKE</span> <span class="str">'%Azure%'</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted, CountErrors
+<span class="kw">FROM</span> DPRProjectionHistory
+<span class="kw">WHERE</span> UID_DPRConnector <span class="kw">IN</span> (<span class="kw">SELECT</span> UID_DPRConnector <span class="kw">FROM</span> DPRConnector <span class="kw">WHERE</span> ConnectorName <span class="kw">LIKE</span> <span class="str">'%Azure%'</span>)
 <span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+
+<span class="cmt">-- AAD users not linked to a 1IM Person (orphaned cloud accounts)</span>
+<span class="kw">SELECT</span> UserPrincipalName, DisplayName, AccountEnabled
+<span class="kw">FROM</span> AADUser <span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL AND</span> AccountEnabled = 1;
+
+<span class="cmt">-- Guest accounts with accepted invitation</span>
+<span class="kw">SELECT</span> UserPrincipalName, Mail, ExternalUserState, CreatedDateTime
+<span class="kw">FROM</span> AADUser <span class="kw">WHERE</span> UserType = <span class="str">'Guest'</span> <span class="kw">AND</span> ExternalUserState = <span class="str">'Accepted'</span>;
+
+<span class="cmt">-- Errors in last AAD sync run</span>
+<span class="kw">SELECT</span> d.DisplayName, d.ErrorMessage
+<span class="kw">FROM</span> DPRProjectionDetail d
+<span class="kw">JOIN</span> DPRProjectionHistory h <span class="kw">ON</span> d.UID_DPRProjectionHistory = h.UID_DPRProjectionHistory
+<span class="kw">WHERE</span> d.IsError = 1
+<span class="kw">AND</span> h.StartTime = (<span class="kw">SELECT MAX</span>(StartTime) <span class="kw">FROM</span> DPRProjectionHistory
+    <span class="kw">WHERE</span> UID_DPRConnector <span class="kw">IN</span> (<span class="kw">SELECT</span> UID_DPRConnector <span class="kw">FROM</span> DPRConnector <span class="kw">WHERE</span> ConnectorName <span class="kw">LIKE</span> <span class="str">'%Azure%'</span>));
   </div>
 
   <div style="text-align:center;margin-top:36px">

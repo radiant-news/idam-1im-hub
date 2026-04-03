@@ -58,9 +58,14 @@
       <li><a href="#types">Role Types Compared</a></li>
       <li><a href="#business">Business Roles</a></li>
       <li><a href="#app">Application Roles</a></li>
+      <li><a href="#systemroles">System Roles (ESet)</a></li>
       <li><a href="#membership">Dynamic vs Static Membership</a></li>
+      <li><a href="#dbtables">PersonInBaseTree &amp; DB Tables</a></li>
       <li><a href="#inheritance">Role Inheritance</a></li>
       <li><a href="#provisioning">Role-Based Provisioning Flow</a></li>
+      <li><a href="#sod">Segregation of Duties (SoD)</a></li>
+      <li><a href="#riskindex">Risk Index</a></li>
+      <li><a href="#rolemining">Role Mining Concept</a></li>
       <li><a href="#quiz7">Quiz</a></li>
     </ol></div>
 
@@ -110,30 +115,108 @@
       </tbody>
     </table></div>
 
-    <!-- 4 Membership -->
-    <h2 id="membership" style="margin:32px 0 12px;color:var(--brand-dark)">4. Dynamic vs Static Membership</h2>
+    <!-- 4 System Roles -->
+    <h2 id="systemroles" style="margin:32px 0 12px;color:var(--brand-dark)">4. System Roles (ESet)</h2>
+    <p>A <strong>System Role</strong> (stored in table <code>ESet</code>) is a bundle of technical
+    entitlements from <em>multiple target systems</em> grouped under a single logical role.
+    Think of it as a "package deal" of access rights.</p>
+
+    <p>For example, a "New Starter IT Package" System Role might contain:</p>
+    <ul style="margin:8px 0 16px 24px;line-height:2">
+      <li>AD Group: <code>AllStaff-WiFi</code></li>
+      <li>AD Group: <code>AllStaff-O365</code></li>
+      <li>SAP Role: <code>S_DISPLAY</code></li>
+      <li>ServiceNow Group: <code>EndUser-SelfService</code></li>
+    </ul>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">ESet vs Business Role — when to use which</h3>
+    <div class="grid-2" style="gap:16px;margin-bottom:16px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Business Role (BaseTree)</h3>
+        <p>Models a <em>job function</em>. Membership is determined by the person's HR attributes
+        (department, cost centre, job title). Entitlements flow via role membership → ESet or direct
+        assignment.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>System Role (ESet)</h3>
+        <p>Models a <em>technical access bundle</em>. Contains the actual entitlements
+        (AD groups, SAP roles, etc.). Assigned to a Business Role or directly to a person.
+        Separates "what job you have" from "what access that job needs".</p>
+      </div>
+    </div>
+    <div class="code-block"><span class="cmt">-- SQL: view all entitlements inside a System Role</span>
+<span class="kw">SELECT</span>
+    e.Ident_ESet      <span class="kw">AS</span> SystemRole,
+    eg.XObjectKey     <span class="kw">AS</span> EntitlementReference,
+    eg.DisplayName    <span class="kw">AS</span> Entitlement
+<span class="kw">FROM</span>   ESet e
+<span class="kw">JOIN</span>   ESetHasEntitlement eg <span class="kw">ON</span> eg.UID_ESet = e.UID_ESet
+<span class="kw">WHERE</span>  e.Ident_ESet = <span class="fn">'NewStarterITPackage'</span></div>
+
+    <!-- 5 Membership -->
+    <h2 id="membership" style="margin:32px 0 12px;color:var(--brand-dark)">5. Dynamic vs Static Membership</h2>
     <div class="grid-2" style="gap:16px;margin-top:12px">
       <div class="card" style="border-left:4px solid var(--brand-primary)">
         <h3>Dynamic Membership</h3>
         <p>A SQL-style condition evaluated by 1IM automatically. Anyone matching the condition is added; anyone no longer matching is removed.</p>
         <div class="code-block" style="font-size:.8rem;margin-top:10px">
 <span class="cmt">-- Dynamic condition example</span>
-<span class="kw">WHERE</span> UID_Department = <span class="str">'&lt;Finance GUID&gt;'</span>
-<span class="kw">AND</span> IsInActive = 0</div>
+<span class="kw">WHERE</span> UID_Department = <span class="fn">'&lt;Finance GUID&gt;'</span>
+<span class="kw">AND</span> IsInActive = <span class="fn">0</span></div>
       </div>
       <div class="card" style="border-left:4px solid var(--brand-accent)">
         <h3>Static Membership</h3>
-        <p>An admin manually assigns a specific person to the role. Useful for exception access or small fixed groups (e.g., "CISO Team").</p>
+        <p>An admin manually assigns a specific person to the role via Manager or Designer.
+        Useful for exception access, small fixed groups (e.g. "CISO Team"), or pilot users.</p>
       </div>
     </div>
-    <div class="alert alert-info" style="margin-top:16px">
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Dynamic membership UI steps</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In Manager: navigate to <strong>Business Roles</strong> → select the role → <strong>Dynamic membership</strong> tab.</li>
+      <li>Click <strong>Edit condition</strong>.</li>
+      <li>Use the visual condition editor or switch to SQL view to write a WHERE clause
+          against the <code>Person</code> table.</li>
+      <li>Click <strong>Preview</strong> to see which persons would be matched now.</li>
+      <li>Click <strong>Apply</strong> — 1IM immediately queues a recalculation run for this role.</li>
+      <li>Verify results under the <strong>Members</strong> tab after the recalculation completes.</li>
+    </ol>
+    <div class="alert alert-info">
       <span class="alert-icon">ℹ️</span>
       <div>Dynamic memberships are recalculated nightly by the <strong>"Recalculate role memberships"</strong>
-      scheduled task. You can also trigger a manual recalculation from Manager.</div>
+      scheduled task. Force an immediate recalculation: Manager → Business Roles → right-click →
+      <strong>Recalculate memberships now</strong>.</div>
     </div>
 
-    <!-- 5 Inheritance -->
-    <h2 id="inheritance" style="margin:32px 0 12px;color:var(--brand-dark)">5. Role Inheritance</h2>
+    <!-- 6 DB Tables -->
+    <h2 id="dbtables" style="margin:32px 0 12px;color:var(--brand-dark)">6. PersonInBaseTree &amp; Key DB Tables</h2>
+    <p>Role assignments are stored in the <code>PersonInBaseTree</code> junction table,
+    which links a <code>Person</code> record to a <code>BaseTree</code> (role) record.</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>UID_Person</code></td><td>FK → Person</td><td>The identity holding the role</td></tr>
+        <tr><td><code>UID_Org</code></td><td>FK → BaseTree</td><td>The role being held</td></tr>
+        <tr><td><code>XIsInEffect</code></td><td>Bit</td><td>1 = active assignment; 0 = pending removal</td></tr>
+        <tr><td><code>XDateFrom</code></td><td>DateTime</td><td>Start of time-limited assignment (null = immediate)</td></tr>
+        <tr><td><code>XDateTo</code></td><td>DateTime</td><td>End of time-limited assignment (null = permanent)</td></tr>
+        <tr><td><code>XOrigin</code></td><td>Int flags</td><td>Bit flags: 1=static, 2=dynamic, 4=inherited, 8=IT Shop</td></tr>
+        <tr><td><code>UID_PersonInBaseTree</code></td><td>PK</td><td>Primary key (GUID)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- SQL: show all active business role assignments for a person</span>
+<span class="kw">SELECT</span>
+    p.Lastname, p.Firstname,
+    bt.Ident_Org    <span class="kw">AS</span> RoleName,
+    pib.XOrigin,
+    pib.XDateFrom,
+    pib.XDateTo
+<span class="kw">FROM</span>   PersonInBaseTree pib
+<span class="kw">JOIN</span>   Person   p  <span class="kw">ON</span> p.UID_Person = pib.UID_Person
+<span class="kw">JOIN</span>   BaseTree bt <span class="kw">ON</span> bt.UID_Org   = pib.UID_Org
+<span class="kw">WHERE</span>  p.CentralAccount = <span class="fn">'jsmith'</span>
+<span class="kw">AND</span>    pib.XIsInEffect  = <span class="fn">1</span></div>
     <p>Business Roles support <strong>hierarchical inheritance</strong>: child roles automatically inherit all
        entitlements of their parent roles.</p>
     <div class="code-block"><span class="cmt">-- Inheritance example</span>
@@ -147,20 +230,71 @@
 
   <span class="cmt">-- A Finance Staff member gets ALL THREE AD groups</span></div>
 
-    <!-- 6 Provisioning Flow -->
-    <h2 id="provisioning" style="margin:32px 0 12px;color:var(--brand-dark)">6. Role-Based Provisioning Flow</h2>
+    <!-- 8 Provisioning Flow -->
+    <h2 id="provisioning" style="margin:32px 0 12px;color:var(--brand-dark)">8. Role-Based Provisioning Flow</h2>
     <div class="code-block"><span class="cmt">-- End-to-end role provisioning</span>
 
   1. Person joins with Department = Finance
   2. Dynamic rule matches → Person added to "Finance Analyst" Business Role
-  3. Business Role contains: AD Group "FinanceReporting-Read"
-  4. 1IM creates ADSAccountInADSGroup record (membership assignment)
-  5. Process chain fires (Assign event on ADSAccountInADSGroup)
-  6. Job Server calls AD connector → adds user to AD group
-  7. User now has access to the FinanceReporting application</div>
+  3. Business Role contains System Role "FinancePkg"
+  4. System Role contains: AD Group "FinanceReporting-Read"
+  5. 1IM creates ADSAccountInADSGroup record (membership assignment)
+  6. Process chain fires (Assign event on ADSAccountInADSGroup)
+  7. Job Server calls AD connector → adds user to AD group
+  8. User now has access to the FinanceReporting application</div>
+
+    <!-- 9 SoD -->
+    <h2 id="sod" style="margin:32px 0 12px;color:var(--brand-dark)">9. Segregation of Duties (SoD)</h2>
+    <p><strong>Segregation of Duties</strong> rules define pairs of permissions that a single person
+    should not hold simultaneously. Example: a person who can create a vendor in SAP should not
+    also be able to approve payments to that vendor.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Creating a SoD rule</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Manager → <strong>Governance → Compliance → SoD rules</strong> → <strong>New</strong>.</li>
+      <li>Name: "SAP: Create Vendor + Approve Payment".</li>
+      <li>Set <strong>Left side</strong>: SAP role <code>MM_VENDOR_CREATE</code>.</li>
+      <li>Set <strong>Right side</strong>: SAP role <code>FI_APPROVE_PAYMENT</code>.</li>
+      <li>Choose enforcement: <strong>Hard block</strong>, <strong>Soft warning</strong>, or <strong>Allow with exception</strong>.</li>
+      <li>Save — 1IM evaluates all current identities and flags existing violations.</li>
+    </ol>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Enforcement Mode</th><th>Behaviour</th><th>Use When</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Hard block</strong></td><td>Request blocked; no override possible</td><td>Regulatory mandate (SOX, PCI)</td></tr>
+        <tr><td><strong>Soft warning</strong></td><td>Warning shown; approver can still approve</td><td>Advisory; context may justify exception</td></tr>
+        <tr><td><strong>Allow with exception</strong></td><td>Secondary exception approval step added</td><td>Formal exception process required for audit trail</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 10 Risk Index -->
+    <h2 id="riskindex" style="margin:32px 0 12px;color:var(--brand-dark)">10. Risk Index</h2>
+    <p>The <strong>Risk Index</strong> is a normalised <strong>0–1 score</strong> on the Person record
+    that quantifies the cumulative risk of all entitlements a person holds.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>RiskIndex Range</th><th>Meaning</th><th>Recommended Action</th></tr></thead>
+      <tbody>
+        <tr><td>0.0 – 0.3</td><td>Low risk — standard user</td><td>Annual attestation</td></tr>
+        <tr><td>0.3 – 0.6</td><td>Medium risk — elevated privileges</td><td>Semi-annual attestation</td></tr>
+        <tr><td>0.6 – 0.8</td><td>High risk — privileged access</td><td>Quarterly + manager review</td></tr>
+        <tr><td>0.8 – 1.0</td><td>Critical risk — admin / conflicting access</td><td>Monthly review + CISO alert</td></tr>
+      </tbody>
+    </table></div>
+    <p>Each entitlement has a configurable <strong>Risk value</strong> (0–1). 1IM aggregates these
+    values (default: maximum) into <code>Person.RiskIndex</code>. High-RiskIndex persons are
+    automatically prioritised in attestation campaigns.</p>
+
+    <!-- 11 Role Mining -->
+    <h2 id="rolemining" style="margin:32px 0 12px;color:var(--brand-dark)">11. Role Mining Concept</h2>
+    <p><strong>Role mining</strong> analyses existing access patterns to discover implicit roles —
+    groups of people who share the same permissions, suggesting a common job function that should
+    be formalised as a Business Role.</p>
+    <p>1IM's Role Mining module (Web Portal) clusters identities by shared entitlements.
+    Set a coverage threshold (e.g. 80%), review candidate roles, confirm to create Business Roles
+    automatically. Most valuable before initial deployment when migrating unstructured access.</p>
 
     <!-- QUIZ -->
-    <h2 id="quiz7" style="margin:32px 0 12px;color:var(--brand-dark)">7. Quiz</h2>
+    <h2 id="quiz7" style="margin:32px 0 12px;color:var(--brand-dark)">12. Quiz</h2>
     <div id="quizStep7"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -184,10 +318,10 @@ IDAM.renderQuiz('quizStep7', [
     options: ["Business Roles are dynamic; Application Roles are always static","Business Roles govern target system entitlements; Application Roles govern access within 1IM itself","Application Roles can contain AD groups; Business Roles cannot","Business Roles are only for SAP; Application Roles are for AD"],
     answer: 1,
     explanation: "Business Roles represent job functions and provision entitlements in target systems (AD groups, SAP roles). Application Roles control what a person can see and do inside the 1IM platform." },
-  { q: "Where are both Business Roles and Application Roles stored in the database?",
+  { q: "Where are both Business Roles and Departments stored in the database?",
     options: ["Person","AccProduct","BaseTree","UNSAccountB"],
     answer: 2,
-    explanation: "BaseTree is the polymorphic role table for all role types. The ObjectType column (e.g. OrgRole, ITShopOrg) distinguishes the subtype of each row." },
+    explanation: "BaseTree is the polymorphic role/org table. The ObjectType column (e.g. OrgRole, Department, ITShopOrg) distinguishes the subtype of each row." },
   { q: "Which column in BaseTree distinguishes the subtype of a role record?",
     options: ["UID_Org","Ident_Org","ObjectType","UID_OrgParent"],
     answer: 2,
@@ -200,10 +334,10 @@ IDAM.renderQuiz('quizStep7', [
     options: ["A sync schedule separating read and write operations","A compliance rule preventing one person holding two conflicting permissions","A Designer feature separating test and prod configs","An attestation campaign type"],
     answer: 1,
     explanation: "SoD rules define incompatible permission pairs. 1IM can hard-block, soft-warn, or allow with approval when a conflict is detected." },
-  { q: "Which SoD enforcement option allows the conflicting access but requires approval?",
-    options: ["Hard block","Soft warning","Allow with approval","Silent allow"],
+  { q: "Which SoD enforcement option allows the conflicting access but requires additional approval?",
+    options: ["Hard block","Soft warning","Allow with exception","Silent allow"],
     answer: 2,
-    explanation: "Allow with approval lets the request proceed through an exception workflow rather than blocking outright — useful when business justification is sometimes valid." },
+    explanation: "Allow with exception lets the request proceed through a secondary exception approval workflow rather than blocking outright — useful when business justification is sometimes valid." },
   { q: "In a Business Role hierarchy, what entitlements does a child role's member receive?",
     options: ["Only entitlements defined on the child role","Child entitlements PLUS all inherited parent role entitlements","Parent entitlements only if inheritance is manually enabled","No inheritance — parent entitlements must be requested via IT Shop"],
     answer: 1,
@@ -211,7 +345,15 @@ IDAM.renderQuiz('quizStep7', [
   { q: "What does the Risk Index on a Person record represent?",
     options: ["The number of open IT Shop requests","A 0–1 score reflecting the cumulative risk of the person's held permissions","The person's days until ExitDate","The count of failed DBQueue entries for that person"],
     answer: 1,
-    explanation: "The Risk Index aggregates the risk scores of all entitlements held by a person into a single 0–1 value — used to prioritise attestation reviews and flag high-risk identities." }
+    explanation: "The Risk Index aggregates the risk scores of all entitlements held by a person into a single 0–1 value — used to prioritise attestation reviews and flag high-risk identities." },
+  { q: "What is the purpose of a System Role (ESet) in 1IM?",
+    options: ["To model a job function in the organisation","To bundle technical entitlements from multiple target systems into a single logical package","To replace Business Roles for small organisations","To store IT Shop service catalogue items"],
+    answer: 1,
+    explanation: "System Roles (ESet) group together entitlements from multiple target systems (AD groups, SAP roles, etc.) into a bundle. Business Roles then reference System Roles, separating job-function modelling from technical access detail." },
+  { q: "Which table stores the assignment of a Person to a Business Role?",
+    options: ["AccProduct","BaseTree","PersonInBaseTree","PersonHasApp"],
+    answer: 2,
+    explanation: "PersonInBaseTree is the junction table linking Person to BaseTree (role). Key columns include XIsInEffect, XOrigin (source of assignment: dynamic/static/IT Shop), and XDateTo (for time-limited access)." }
 ]);
 document.getElementById('nextBtn7').addEventListener('click', function(e){
   e.preventDefault(); IDAM.saveProgress('step7',100);

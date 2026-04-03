@@ -50,14 +50,19 @@
 
   <div id="A" class="gloss-letter">A</div>
   <dl>
+    <div class="gloss-entry"><dt>AccProduct</dt><dd>The IT Shop service catalogue item table. Each row is an orderable product (service item) that users can request via the IT Shop. Linked to a BaseTree shelf node via UID_OrgShelf and carries approval policy references.</dd></div>
     <div class="gloss-entry"><dt>Account Definition</dt><dd>A rule set in 1IM that defines how and when an account should be created for an identity in a target system. Linked to org units so that persons inheriting the org unit automatically receive an account.</dd></div>
+    <div class="gloss-entry"><dt>Account Policy</dt><dd>Configuration that defines what happens to accounts at each stage of the identity lifecycle — when to create, when to disable, and timing for deletion. Attached to an Account Definition and evaluated during JML processing.</dd></div>
     <div class="gloss-entry"><dt>ADSAccount</dt><dd>The 1IM database table that stores Active Directory user account objects synced from AD. Maps to an AD user via sAMAccountName and DistinguishedName.</dd></div>
     <div class="gloss-entry"><dt>Application Role</dt><dd>An internal 1IM permission group that controls access to 1IM itself (e.g. "Role Manager", "IT Shop Admin"). Stored in the BaseTree table. Not to be confused with Business Roles.</dd></div>
+    <div class="gloss-entry"><dt>Application Server</dt><dd>The 1IM REST/SOAP middle tier hosted in IIS. All web clients (Web Portal, Manager in API mode) communicate with the SQL database exclusively through this component, which enforces business logic and permissions.</dd></div>
+    <div class="gloss-entry"><dt>Approval Policy</dt><dd>Defines the multi-step approval workflow for IT Shop requests. Configured on each service item (AccProduct); specifies which approver levels must approve before the request is fulfilled and in what order.</dd></div>
     <div class="gloss-entry"><dt>Attestation</dt><dd>The periodic process where human certifiers review and approve or deny existing access. Also called Access Certification or Access Review. Denied access is automatically revoked.</dd></div>
   </dl>
 
   <div id="B" class="gloss-letter">B</div>
   <dl>
+    <div class="gloss-entry"><dt>BAPI</dt><dd>Business Application Programming Interface — SAP's RFC-based API used by 1IM's SAP connector to read and write user accounts and roles on the SAP system. Key functions include BAPI_USER_CREATE1 and BAPI_USER_CHANGE.</dd></div>
     <div class="gloss-entry"><dt>BaseTree</dt><dd>The 1IM table that stores all role objects: Business Roles, Application Roles, IT Shop roles. Each row has a type discriminator (ObjectType).</dd></div>
     <div class="gloss-entry"><dt>Birthright Access</dt><dd>Access automatically granted to an identity based on their attributes (e.g. department, job title) without requiring a manual request. Implemented via dynamic role membership conditions.</dd></div>
     <div class="gloss-entry"><dt>Business Role</dt><dd>A role representing a real-world job function (e.g. "Finance Analyst") that groups entitlements. Persons are assigned Business Roles dynamically or statically; entitlements flow down to target systems.</dd></div>
@@ -66,7 +71,9 @@
   <div id="C" class="gloss-letter">C</div>
   <dl>
     <div class="gloss-entry"><dt>CentralAccount</dt><dd>A key column on the Person table — the primary username/login ID for an identity, used as the seed for account provisioning rules.</dd></div>
+    <div class="gloss-entry"><dt>Compliance Rule</dt><dd>A rule that detects policy violations such as SoD conflicts. Stored in the ComplianceRule table and evaluated by the compliance engine. Violations are surfaced in attestation campaigns and risk dashboards.</dd></div>
     <div class="gloss-entry"><dt>Connector</dt><dd>A 1IM adapter that links the system to a target (AD, Azure AD, SAP, etc.). Connectors use Synchronization Projects to map and sync objects.</dd></div>
+    <div class="gloss-entry"><dt>CUA</dt><dd>Central User Administration — SAP feature that manages user accounts across multiple SAP systems from one master (CUA) system. 1IM can connect directly to the CUA master to provision across all child systems in one operation.</dd></div>
   </dl>
 
   <div id="D" class="gloss-letter">D</div>
@@ -74,11 +81,13 @@
     <div class="gloss-entry"><dt>DBQueue (JobQueueInfo)</dt><dd>The SQL Server table that drives all 1IM automation. Every change raises a queue entry; the Job Server polls this table and executes the corresponding process chains.</dd></div>
     <div class="gloss-entry"><dt>Delta Sync</dt><dd>A synchronisation run that only processes objects changed since the last sync — faster than a full sync. Requires the target system to support change detection (e.g. USNChanged in AD).</dd></div>
     <div class="gloss-entry"><dt>Designer</dt><dd>The 1IM configuration IDE used to create and modify process chains, scripts, workflows, mail templates, and schema extensions. Changes must be compiled and deployed to take effect.</dd></div>
+    <div class="gloss-entry"><dt>DPRProjectionHistory</dt><dd>Table storing the history of every synchronisation run — start time, end time, object counts (inserted/updated/deleted), and error details. Visible in Manager under Synchronisation History.</dd></div>
   </dl>
 
   <div id="E" class="gloss-letter">E</div>
   <dl>
     <div class="gloss-entry"><dt>EntryDate / ExitDate</dt><dd>Date columns on the Person table that trigger Joiner and Leaver processes. When EntryDate = today the joiner process fires; when ExitDate = today the leaver process fires and disables/removes access.</dd></div>
+    <div class="gloss-entry"><dt>ESet (System Role)</dt><dd>A collection of IT entitlements (e.g. AD groups, SAP profiles) that can be assigned together as a bundle. Stored in BaseTree with ObjectType='ESet'. Provides a lightweight alternative to Business Roles for simple entitlement grouping.</dd></div>
     <div class="gloss-entry"><dt>Event</dt><dd>A system signal in 1IM (Insert, Update, Delete, Assign, Unassign) that can trigger a process chain. Defined in Designer and bound to a specific database table.</dd></div>
   </dl>
 
@@ -90,6 +99,11 @@
   <div id="G" class="gloss-letter">G</div>
   <dl>
     <div class="gloss-entry"><dt>Global Config (QBMConfig)</dt><dd>System-wide configuration table storing parameters like password policies, queue intervals, and feature flags. Accessible via Designer → Configuration → System parameters.</dd></div>
+  </dl>
+
+  <div id="H" class="gloss-letter">H</div>
+  <dl>
+    <div class="gloss-entry"><dt>Hard Block</dt><dd>An SoD violation handling mode where the conflicting role assignment is completely blocked — the request cannot proceed regardless of approvals. The strictest SoD enforcement option; contrast with Soft Warning and Allow with Approval.</dd></div>
   </dl>
 
   <div id="I" class="gloss-letter">I</div>
@@ -124,6 +138,7 @@
   <div id="P" class="gloss-letter">P</div>
   <dl>
     <div class="gloss-entry"><dt>Person</dt><dd>The central identity object in 1IM. Every employee, contractor, or service account owner is a Person record. All accounts and entitlements link back to a Person via UID_Person.</dd></div>
+    <div class="gloss-entry"><dt>PersonWantsOrg</dt><dd>The IT Shop request table; abbreviated PWO. Stores every access request and its approval state. Key columns: UID_Person (requester), UID_AccProduct (requested item), OrderState (0=Pending, 1=Approved, etc.), and PWODecisionType.</dd></div>
     <div class="gloss-entry"><dt>Process Chain</dt><dd>A sequence of process steps in Designer that executes business logic in response to an event. Each step can call components, scripts, sub-processes, or DB operations.</dd></div>
     <div class="gloss-entry"><dt>Provisioning</dt><dd>The act of creating, updating, or deleting an account or entitlement in a target system based on changes in 1IM. Triggered by DBQueue entries processed by the Job Server.</dd></div>
   </dl>
@@ -131,12 +146,16 @@
   <div id="R" class="gloss-letter">R</div>
   <dl>
     <div class="gloss-entry"><dt>Reconciliation</dt><dd>The sync direction where data from the target system is read into 1IM (target → 1IM). Opposite of provisioning. Used to detect accounts that exist in the target but not in 1IM.</dd></div>
+    <div class="gloss-entry"><dt>RFC</dt><dd>Remote Function Call — SAP's native protocol for inter-system communication. Used by 1IM's SAP connector to call BAPIs and function modules on the SAP application server. 1IM uses Type 3 (ABAP connection) RFC.</dd></div>
     <div class="gloss-entry"><dt>Risk Index</dt><dd>A calculated score (0–1) on each Person and entitlement reflecting the cumulative risk of held permissions. Used to prioritise attestation campaigns and flag high-risk identities.</dd></div>
   </dl>
 
   <div id="S" class="gloss-letter">S</div>
   <dl>
     <div class="gloss-entry"><dt>SAMAccountName</dt><dd>The pre-Windows 2000 logon name for an AD account (e.g. "jsmith"). Used as the primary matching key between ADSAccount in 1IM and the AD user object.</dd></div>
+    <div class="gloss-entry"><dt>Service Item</dt><dd>An orderable product in the IT Shop catalogue. Stored in the AccProduct table. Each service item is linked to a shelf in the IT Shop hierarchy and carries an approval policy defining who must approve requests for it.</dd></div>
+    <div class="gloss-entry"><dt>Shelf</dt><dd>An IT Shop organisational level below a Shop. Groups related service categories (e.g. "Security Tools", "Business Applications"). Stored in BaseTree with ObjectType='ITShopOrg'. Service items (AccProduct) are assigned to a shelf.</dd></div>
+    <div class="gloss-entry"><dt>SNC</dt><dd>Secure Network Communications — SAP's encryption layer for RFC connections. Used to secure 1IM-to-SAP communication in production environments. Configured in the SAP connector connection settings with an SNC library and partner name.</dd></div>
     <div class="gloss-entry"><dt>SoD (Segregation of Duties)</dt><dd>A compliance control preventing one person from holding two conflicting permissions. 1IM can hard-block, soft-warn, or allow with approval when an SoD rule is violated.</dd></div>
     <div class="gloss-entry"><dt>Synchronisation Editor</dt><dd>The 1IM GUI tool for creating and managing connector projects. Defines object matching rules, property mappings, and sync schedules between 1IM and target systems.</dd></div>
   </dl>
@@ -219,7 +238,21 @@ var fcCards=[
   {t:'Designer',d:'The 1IM configuration IDE for process chains, VB.Net scripts, mail templates, schema extensions. Changes must be compiled and deployed.'},
   {t:'UID_PersonHead',d:'Self-referential FK on the Person table pointing to the direct manager. Used in approval workflows and IT Shop escalation chains.'},
   {t:'Risk Index',d:'A 0–1 score on each Person reflecting cumulative risk of held permissions. Used to prioritise attestation campaigns.'},
-  {t:'OI-CPI',d:'One Identity Certified Professional – Identity Manager. The official certification exam: ~60q, 90 min, 70% pass mark, delivered via Pearson VUE.'}
+  {t:'OI-CPI',d:'One Identity Certified Professional – Identity Manager. The official certification exam: ~60q, 90 min, 70% pass mark, delivered via Pearson VUE.'},
+  {t:'Approval Policy',d:'Defines the multi-step approval workflow for IT Shop requests. Configured on each service item; specifies which approver levels must approve in what order.'},
+  {t:'BAPI',d:"Business Application Programming Interface — SAP's RFC-based API used by 1IM's SAP connector to read/write user accounts and roles. Key function: BAPI_USER_CREATE1."},
+  {t:'Compliance Rule',d:'A rule that detects policy violations (e.g. SoD conflicts). Stored in the ComplianceRule table and evaluated by the compliance engine.'},
+  {t:'CUA',d:"Central User Administration — SAP feature managing user accounts across multiple SAP systems from one master system. 1IM can connect to the CUA master to provision across all child systems."},
+  {t:'DPRProjectionHistory',d:'Table storing the history of every synchronisation run — start time, end time, object counts, and error details. Visible in Manager under Synchronisation History.'},
+  {t:'ESet (System Role)',d:"A collection of IT entitlements bundled together for assignment. Stored in BaseTree with ObjectType='ESet'. Lightweight alternative to Business Roles."},
+  {t:'Hard Block',d:'SoD violation handling mode where the conflicting role assignment is completely blocked and cannot proceed regardless of approvals.'},
+  {t:'RFC',d:"Remote Function Call — SAP's native inter-system communication protocol. Used by 1IM's SAP connector (Type 3 ABAP connection) to call BAPIs on the SAP application server."},
+  {t:'Service Item',d:'An orderable product in the IT Shop catalogue. Stored in AccProduct table; carries an approval policy and is assigned to an IT Shop shelf.'},
+  {t:'Shelf',d:"An IT Shop organisational level below a Shop. Groups related service categories. Stored in BaseTree with ObjectType='ITShopOrg'."},
+  {t:'SNC',d:"Secure Network Communications — SAP's encryption layer for RFC connections. Used to secure 1IM-to-SAP communication. Configured with an SNC library and partner name in the SAP connector."},
+  {t:'Application Server',d:'The 1IM REST/SOAP middle tier hosted in IIS. All web clients communicate with the database exclusively through this component.'},
+  {t:'AccProduct',d:'The IT Shop service catalogue item table. Each row is an orderable product users can request. Linked to a BaseTree shelf node.'},
+  {t:'Account Policy',d:'Configuration defining what happens to accounts at each identity lifecycle stage — when to create, disable, and delete. Attached to an Account Definition.'}
 ];
 var fcIdx=0, fcFlipped=false;
 function openFlashcards(){fcIdx=0;fcFlipped=false;fcRender();document.getElementById('fcOverlay').classList.add('open');}

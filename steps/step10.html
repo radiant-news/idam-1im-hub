@@ -57,6 +57,13 @@
     <div class="toc"><h4>Contents</h4><ol>
       <li><a href="#logs">Log Locations &amp; Tools</a></li>
       <li><a href="#errors">Common Errors &amp; Fixes</a></li>
+      <li><a href="#multijs">Multi-Job Server Troubleshooting</a></li>
+      <li><a href="#sqlblocking">SQL Blocking &amp; Deadlock Diagnosis</a></li>
+      <li><a href="#appserverhealth">App Server Health Endpoint</a></li>
+      <li><a href="#upgrade">Upgrade &amp; Patching Procedure</a></li>
+      <li><a href="#simulation">Simulation Mode in Manager</a></li>
+      <li><a href="#certtokens">Certificate &amp; Token Expiry</a></li>
+      <li><a href="#dbqueuehealth">DBQueue Health SQL</a></li>
       <li><a href="#perf">Performance Tuning</a></li>
       <li><a href="#patterns">VB.Net Scripting Patterns</a></li>
       <li><a href="#cert">OI-CPI Certification Guide</a></li>
@@ -107,8 +114,132 @@
       </tbody>
     </table></div>
 
-    <!-- 3 Performance -->
-    <h2 id="perf" style="margin:32px 0 12px;color:var(--brand-dark)">3. Performance Tuning</h2>
+    <!-- 3 Multi-Job Server -->
+    <h2 id="multijs" style="margin:32px 0 12px;color:var(--brand-dark)">3. Multi-Job Server Troubleshooting</h2>
+    <p>In production, multiple Job Servers share the same DBQueue, with component assignments
+    controlling which server handles which jobs:</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>Jobs queuing despite JS running</td>
+          <td>Job Server not assigned to handle the relevant component</td>
+          <td>Designer → Job Server → Component assignments. Add the required component to the correct server.</td>
+        </tr>
+        <tr>
+          <td>Job Server shows "Offline" in Manager</td>
+          <td>Windows service stopped or network disconnected from SQL</td>
+          <td>Check Windows Services → One Identity Manager Service; check SQL connectivity from that host; review %ProgramData% log.</td>
+        </tr>
+        <tr>
+          <td>Jobs stuck specifically on one component</td>
+          <td>Component DLL crash / unhandled exception</td>
+          <td>Filter log by component name — look for .NET exception. May need Job Server restart or DLL update.</td>
+        </tr>
+      </tbody>
+    </table></div>
+
+    <!-- 4 SQL Blocking -->
+    <h2 id="sqlblocking" style="margin:32px 0 12px;color:var(--brand-dark)">4. SQL Blocking &amp; Deadlock Diagnosis</h2>
+    <div class="code-block"><span class="cmt">-- Find blocking chains in SQL Server</span>
+<span class="kw">SELECT</span>
+    blocking.session_id    <span class="kw">AS</span> BlockingSession,
+    blocked.session_id     <span class="kw">AS</span> BlockedSession,
+    blocked.wait_time / 1000 <span class="kw">AS</span> WaitSeconds,
+    blocked_stmt.text      <span class="kw">AS</span> BlockedSQL
+<span class="kw">FROM</span>   sys.dm_exec_requests  blocked
+<span class="kw">JOIN</span>   sys.dm_exec_sessions  blocking <span class="kw">ON</span> blocking.session_id = blocked.blocking_session_id
+<span class="kw">CROSS APPLY</span> sys.dm_exec_sql_text(blocked.sql_handle) blocked_stmt
+<span class="kw">WHERE</span>  blocked.blocking_session_id &gt; <span class="fn">0</span></div>
+    <div class="alert alert-info" style="margin-top:12px">
+      <span class="alert-icon">ℹ️</span>
+      <div>Common deadlock pattern: two JS threads both updating <code>Person.RiskIndex</code>
+      and <code>PersonInBaseTree</code> in opposite order. Fix: reduce thread count during peak,
+      or add deadlock-retry logic (catch SQL error 1205) in VB.Net scripts.</div>
+    </div>
+
+    <!-- 5 App Server Health -->
+    <h2 id="appserverhealth" style="margin:32px 0 12px;color:var(--brand-dark)">5. App Server Health Endpoint</h2>
+    <div class="code-block"><span class="cmt">-- GET request returns JSON health status</span>
+GET https://appserver.corp.com:8182/appserver/health
+
+{
+  "status": "Healthy",
+  "components": {
+    "database": { "status": "Healthy", "responseTime": 12 },
+    "jobServer": { "status": "Healthy", "activeJobs": 5 }
+  }
+}</div>
+    <p>Monitor this endpoint with any HTTP probe tool (Nagios, Azure Monitor, Prometheus).
+    An <code>Unhealthy</code> database component means the App Server cannot reach SQL —
+    check connection string in <code>appconfig.json</code> and SQL firewall rules.</p>
+
+    <!-- 6 Upgrade -->
+    <h2 id="upgrade" style="margin:32px 0 12px;color:var(--brand-dark)">6. Upgrade &amp; Patching Procedure</h2>
+    <p>Always upgrade components in this order to prevent schema/API mismatches:</p>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Stop all Job Servers and the Application Server (IIS app pool).</li>
+      <li>Take a full SQL database backup.</li>
+      <li>Run Setup Wizard → <strong>Update existing installation → Database</strong> (runs schema migration scripts).</li>
+      <li>Compile database in Designer (Database → Compile → Deploy).</li>
+      <li>Upgrade Job Server binaries on each host.</li>
+      <li>Upgrade Application Server IIS site.</li>
+      <li>Start services; verify DBQueue clears, run a test sync, confirm Web Portal login.</li>
+    </ol>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>Never run mixed versions. Job Server and App Server must match the database version exactly.</div>
+    </div>
+
+    <!-- 7 Simulation Mode -->
+    <h2 id="simulation" style="margin:32px 0 12px;color:var(--brand-dark)">7. Simulation Mode in Manager</h2>
+    <p><strong>Simulation mode</strong> previews the effect of a change without executing it.
+    Manager runs the change through the process engine and reports all DBQueue entries and target
+    system writes that would occur — without actually saving.</p>
+    <p>Use it before: role assignments, JML process changes, or any high-impact provisioning change.
+    Access via Manager toolbar → <strong>Simulation</strong> button, make the change, click Simulate,
+    review the report, then decide to Save or discard.</p>
+
+    <!-- 8 Certificate / Token Expiry -->
+    <h2 id="certtokens" style="margin:32px 0 12px;color:var(--brand-dark)">8. Certificate &amp; Token Expiry</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Component</th><th>What Expires</th><th>Symptom</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>RSTS</td><td>SSL certificate</td><td>Web Portal login SSL error</td><td>Renew cert in IIS; update RSTS config</td></tr>
+        <tr><td>Application Server</td><td>OAuth2 client secret</td><td>API 401 Unauthorized</td><td>Regenerate in RSTS; update appconfig.json</td></tr>
+        <tr><td>Azure AD Connector</td><td>Entra app registration secret</td><td>AAD sync "InvalidClientSecret"</td><td>Generate new secret in Azure Portal; update sync project</td></tr>
+        <tr><td>AD Connector LDAPS</td><td>DC SSL certificate</td><td>LDAPS connection refused (port 636)</td><td>Renew DC cert from CA; update sync project</td></tr>
+        <tr><td>Crypto Service</td><td>Master Key (DPAPI)</td><td>Connector secrets cannot decrypt</td><td>Restore Master Key from backup</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 9 DBQueue Health -->
+    <h2 id="dbqueuehealth" style="margin:32px 0 12px;color:var(--brand-dark)">9. DBQueue Health SQL</h2>
+    <div class="code-block"><span class="cmt">-- Count jobs by state</span>
+<span class="kw">SELECT</span>
+    State,
+    <span class="kw">CASE</span> State
+        <span class="kw">WHEN</span> <span class="fn">0</span> <span class="kw">THEN</span> <span class="fn">'Ready'</span>
+        <span class="kw">WHEN</span> <span class="fn">1</span> <span class="kw">THEN</span> <span class="fn">'Pending'</span>
+        <span class="kw">WHEN</span> <span class="fn">2</span> <span class="kw">THEN</span> <span class="fn">'Processing / Error'</span>
+        <span class="kw">WHEN</span> <span class="fn">3</span> <span class="kw">THEN</span> <span class="fn">'Completed'</span>
+    <span class="kw">END</span> <span class="kw">AS</span> StateName,
+    COUNT(*) <span class="kw">AS</span> JobCount
+<span class="kw">FROM</span>   JobQueueInfo
+<span class="kw">WHERE</span>  State &lt; <span class="fn">3</span>
+<span class="kw">GROUP BY</span> State
+
+<span class="cmt">-- Show oldest stuck jobs</span>
+<span class="kw">SELECT TOP</span> 20
+    TaskName, Queue, ErrorMessage,
+    <span class="fn">DATEDIFF</span>(MINUTE, StartTime, GETDATE()) <span class="kw">AS</span> StuckMinutes
+<span class="kw">FROM</span>   JobQueueInfo
+<span class="kw">WHERE</span>  State = <span class="fn">2</span>
+<span class="kw">ORDER BY</span> StartTime <span class="kw">ASC</span></div>
+
+    <!-- 10 Performance -->
+    <h2 id="perf" style="margin:32px 0 12px;color:var(--brand-dark)">10. Performance Tuning</h2>
     <ul style="margin:10px 0 10px 24px;line-height:2.1">
       <li>Add SQL indexes on frequently queried columns (e.g. <code>CentralAccount</code>, <code>SAMAccountName</code>)</li>
       <li>Increase Job Server thread count for high-volume environments (config: <code>JobServiceConfig.exe</code>)</li>
@@ -118,8 +249,8 @@
       <li>Set appropriate <strong>object lifecycle</strong> retention — don't keep history forever</li>
     </ul>
 
-    <!-- 4 Scripting Patterns -->
-    <h2 id="patterns" style="margin:32px 0 12px;color:var(--brand-dark)">4. VB.Net Scripting Patterns Cheatsheet</h2>
+    <!-- 11 Scripting Patterns -->
+    <h2 id="patterns" style="margin:32px 0 12px;color:var(--brand-dark)">11. VB.Net Scripting Patterns Cheatsheet</h2>
     <div class="code-block"><span class="cmt">' 1. Safe null-check before reading FK object</span>
 <span class="kw">If Not</span> IsNullOrEmpty(Value(<span class="str">"UID_PersonHead"</span>)) <span class="kw">Then</span>
     <span class="kw">Dim</span> mgr = Session.Source().GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_PersonHead"</span>))
@@ -138,8 +269,8 @@ coll = Session.Source().GetCollection(<span class="str">"ADSAccount"</span>,
     <span class="kw">Return</span> Value(<span class="str">"IsInActive"</span>) = <span class="str">"0"</span> <span class="kw">AndAlso Not</span> IsNullOrEmpty(Value(<span class="str">"UID_Department"</span>))
 <span class="kw">End Function</span></div>
 
-    <!-- 5 Certification -->
-    <h2 id="cert" style="margin:32px 0 12px;color:var(--brand-dark)">5. OI-CPI Certification Guide</h2>
+    <!-- 12 Certification -->
+    <h2 id="cert" style="margin:32px 0 12px;color:var(--brand-dark)">12. OI-CPI Certification Guide</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Topic Area</th><th>Weight</th><th>Covered In</th></tr></thead>
       <tbody>
@@ -160,7 +291,7 @@ coll = Session.Source().GetCollection(<span class="str">"ADSAccount"</span>,
     </div>
 
     <!-- QUIZ -->
-    <h2 id="quiz10" style="margin:32px 0 12px;color:var(--brand-dark)">6. Final Quiz</h2>
+    <h2 id="quiz10" style="margin:32px 0 12px;color:var(--brand-dark)">13. Final Quiz</h2>
     <div id="quizStep10"></div>
 
     <div style="background:linear-gradient(135deg,var(--brand-dark),var(--brand-primary));
@@ -202,7 +333,7 @@ IDAM.renderQuiz('quizStep10', [
   { q: "What is the LogInsights tool used for?",
     options: ["Provisioning AD accounts from a CSV","Parsing and visualising 1IM Job Server log files","Scanning the 1IM database for orphaned objects","Comparing sync project configurations"],
     answer: 1,
-    explanation: "LogInsights (github.com/OneIdentity/IdentityManager.LogInsights) is a free open-source tool for filtering, searching, and visualising 1IM Job Server log files." },
+    explanation: "LogInsights is a free open-source tool for filtering, searching, and visualising 1IM Job Server log files." },
   { q: "What is the default port for the 1IM Application Server REST API?",
     options: ["80","443","8182","1433"],
     answer: 2,
@@ -215,14 +346,22 @@ IDAM.renderQuiz('quizStep10', [
     options: ["Restart IIS","Compile and deploy the database","Restart the Job Server service","Refresh the Web Portal cache"],
     answer: 1,
     explanation: "Designer changes are saved to SQL but must be compiled and deployed (Database → Compile) before the Job Server picks them up." },
-  { q: "What is the pass mark for the OI-CPI (One Identity Certified Professional — Identity Manager) exam?",
+  { q: "What is the pass mark for the OI-CPI exam?",
     options: ["60%","65%","70%","80%"],
     answer: 2,
-    explanation: "The OI-CPI exam requires a score of 70% or higher to pass. It is delivered via Pearson VUE and costs approximately $200." },
-  { q: "How long is the OI-CPI exam?",
-    options: ["45 minutes","60 minutes","90 minutes","120 minutes"],
+    explanation: "The OI-CPI exam requires 70% or higher to pass. It is delivered via Pearson VUE and costs approximately $200." },
+  { q: "In what order must 1IM components be upgraded to prevent version mismatches?",
+    options: ["App Server → Job Server → Database","Job Server → Database → App Server","Stop services → Database → Compile → Job Server → App Server","Any order — 1IM handles mixed versions automatically"],
     answer: 2,
-    explanation: "The OI-CPI exam is 90 minutes long, covering all 7 domains of One Identity Manager across approximately 60 questions." }
+    explanation: "The correct upgrade order: stop all services, upgrade the database (schema migration), compile in Designer, then upgrade Job Server and App Server binaries. Mixed versions cause API contract failures." },
+  { q: "What does Simulation mode in Manager allow you to do?",
+    options: ["Replay a past process chain execution for debugging","Preview the effect of a change on the database and target systems without actually saving it","Run a sync project in read-only mode","Generate a test attestation campaign without sending notifications"],
+    answer: 1,
+    explanation: "Simulation mode runs a proposed change through the 1IM process engine and reports exactly which DBQueue entries and target system writes would occur — without committing the change. Useful before high-impact provisioning changes." },
+  { q: "What symptom indicates that an OAuth2 client secret used by the Application Server has expired?",
+    options: ["Web Portal shows a blank page after login","API calls to the Application Server return HTTP 401 Unauthorized","The Job Server stops processing DBQueue entries","The AD sync fails with an LDAP error"],
+    answer: 1,
+    explanation: "An expired OAuth2 client secret causes the Application Server to fail authentication against RSTS, returning HTTP 401 Unauthorized on all API calls. Regenerate the secret in RSTS and update appconfig.json." }
 ]);
 IDAM.saveProgress('step10', 100);
 </script>

@@ -117,6 +117,83 @@
     <div class="faq-body">All progress is stored in your browser's localStorage. To reset it: open your browser's <strong>DevTools</strong> (F12), go to the <strong>Console</strong> tab, and run: <code>localStorage.clear()</code> then press Enter. Reload the page — all step scores and mock exam progress will be cleared. Note: this only affects the current browser on the current device.</div>
   </details>
 
+  <details>
+    <summary>How do I check which version of 1IM is installed?</summary>
+    <div class="faq-body">In any thick client tool go to <strong>Help → About</strong> — the installed version is displayed in the dialog. Alternatively, query the database directly:<br/>
+    <code>SELECT ProductVersion FROM QBMProduct WHERE ProductName = 'One Identity Manager'</code><br/>
+    This returns the full build version string (e.g. <code>9.1.123.456</code>). You can also check the version in <strong>Windows Programs &amp; Features</strong> or in the installation directory's <code>JobService.exe</code> file properties.</div>
+  </details>
+
+  <details>
+    <summary>How do I resolve a stuck IT Shop request in Pending state?</summary>
+    <div class="faq-body">Work through these five steps in order:<br/>
+    1. <strong>Check approver role</strong> — confirm the intended approver has the correct Application Role assigned (e.g. <em>IT Shop Approver</em>) and is listed on the approval policy.<br/>
+    2. <strong>Check DBQueue</strong> — run <code>SELECT * FROM JobQueueInfo WHERE State=2 AND TaskName LIKE '%PWO%'</code> to see if the approval-notification process step is stuck with an error.<br/>
+    3. <strong>Check the process chain fired</strong> — in Manager, open the PWO record's <em>Workflow</em> tab and verify the approval step was reached. If the chain never started, check the event binding for <code>PersonWantsOrg</code> Insert in Designer.<br/>
+    4. <strong>Check delegation</strong> — if the original approver is on leave, verify whether a delegation is configured in the Web Portal (<em>My Responsibilities → Delegations</em>).<br/>
+    5. <strong>Manual override</strong> — in Manager, open the PWO record and use <em>Actions → Approve</em> to manually approve if the automated flow is broken and business continuity is needed.</div>
+  </details>
+
+  <details>
+    <summary>How do I configure password policy in 1IM?</summary>
+    <div class="faq-body">Follow these steps in Designer:<br/>
+    1. Navigate to <strong>Designer → Base data → Security settings → Password policies</strong>.<br/>
+    2. Click <em>New</em> to create a policy and set the display name (e.g. <code>CBA Standard Password Policy</code>).<br/>
+    3. Configure complexity rules: minimum length, uppercase/lowercase/digit/special character requirements, history count, and maximum age.<br/>
+    4. Save and compile. Then navigate to the target system's group node in Designer, open its properties, and assign the new password policy in the <em>Password policy</em> field.<br/>
+    The policy applies to all accounts under that target system group and is enforced when 1IM generates or validates passwords during provisioning.</div>
+  </details>
+
+  <details>
+    <summary>What should I do before upgrading 1IM?</summary>
+    <div class="faq-body">Follow this pre-upgrade checklist before touching any environment:<br/>
+    <ul style="padding-left:20px;margin:8px 0">
+      <li>Take a full SQL Server backup of the 1IM database and verify it is restorable.</li>
+      <li>Export the <strong>Crypto Master Key</strong> from the existing installation and store it securely — you will need it after upgrade to decrypt sensitive data.</li>
+      <li>Record the current installed version (Help → About or <code>QBMProduct</code> table).</li>
+      <li>Read the <strong>release notes</strong> for each version between current and target — note any deprecated features or database schema changes.</li>
+      <li>Test the upgrade in a non-production environment first and validate all process chains, sync projects, and custom scripts still function correctly.</li>
+      <li>Confirm all Job Server services are stopped and the DBQueue is empty before running the upgrade installer.</li>
+    </ul></div>
+  </details>
+
+  <details>
+    <summary>How do I set up high availability for the Job Server?</summary>
+    <div class="faq-body">1IM supports active-active Job Server clustering with no additional configuration beyond installation:<br/>
+    1. Install a second Job Server on a separate Windows host, pointing it at the same SQL Server database using the same connection string.<br/>
+    2. In <strong>Designer → Base data → Installation → Job Server</strong>, register the new server and assign it the same <em>server functions</em> as the primary (e.g. <em>Common server function</em>, connector-specific functions).<br/>
+    3. Both Job Servers will poll the <code>JobQueueInfo</code> table simultaneously. Row-level locking in SQL Server ensures each DBQueue entry is processed by exactly one Job Server — no duplicates.<br/>
+    For high availability of the App Server / API tier, deploy behind a load balancer (e.g. Windows NLB or an F5) with session affinity. The SQL Server itself should use an Always On Availability Group for database HA.</div>
+  </details>
+
+  <details>
+    <summary>How do I customise the Web Portal?</summary>
+    <div class="faq-body">There are two approaches depending on the depth of customisation needed:<br/>
+    <strong>Deep customisation (Angular):</strong> The Web Portal source code is open-source at <a href="https://github.com/OneIdentity/IdentityManager.Imx" target="_blank">github.com/OneIdentity/IdentityManager.Imx</a>. Clone the repo, create a custom Angular module, build with <code>npm run build</code>, and deploy the compiled output to your IIS site. This allows full UI/UX changes and custom pages.<br/>
+    <strong>Simple form / UI changes:</strong> In <strong>Designer → User interface</strong> you can modify form definitions, column visibility, and caption overrides without touching Angular code. Changes compile and deploy like any other Designer object. This is the preferred approach for configuration-level changes (hiding fields, relabelling, adjusting list views).</div>
+  </details>
+
+  <details>
+    <summary>Azure AD connector keeps failing with 'Insufficient privileges' — how do I fix it?</summary>
+    <div class="faq-body">This error comes from the Microsoft Graph API rejecting the service account's token. Work through this checklist:<br/>
+    1. Open <strong>Azure Portal → Entra ID (Azure AD) → App registrations</strong> and locate the app registration used by 1IM.<br/>
+    2. Go to <em>API permissions</em> and verify all required Graph API permissions are present (at minimum: <code>User.Read.All</code>, <code>Group.Read.All</code>, <code>GroupMember.Read.All</code> as Application permissions).<br/>
+    3. Confirm an admin has clicked <strong>Grant admin consent</strong> — permissions shown as <em>Not granted</em> are ignored at runtime even if listed.<br/>
+    4. Check the <strong>client secret</strong> expiry date on the <em>Certificates &amp; secrets</em> tab — expired secrets silently fail with a 401/403. Rotate the secret, update it in the 1IM sync project connector settings, and retry.<br/>
+    5. If using certificate authentication instead of a secret, verify the certificate is not expired and is correctly uploaded to the app registration.</div>
+  </details>
+
+  <details>
+    <summary>How do I add a new SAP system to 1IM?</summary>
+    <div class="faq-body">Follow these steps in <strong>Synchronisation Editor</strong>:<br/>
+    1. Open Synchronisation Editor and click <em>Create new sync project</em>.<br/>
+    2. Select the <strong>SAP R/3 connector</strong> from the connector list.<br/>
+    3. Enter the connection details: <em>App Server Host</em> (SAP application server hostname/IP), <em>System Number</em> (2-digit instance number, e.g. <code>00</code>), <em>Client</em> (3-digit client number, e.g. <code>100</code>), and the <em>RFC user</em> credentials (a dedicated dialog-free RFC service account).<br/>
+    4. Click <em>Test connection</em> — a successful test will return the SAP system ID and release version.<br/>
+    5. Proceed through the wizard to configure schema classes (Users, Roles, Profiles, Activity Groups) and set up the mapping rules.<br/>
+    6. Save and activate the sync project, then run an initial full sync to import the SAP user population into 1IM.</div>
+  </details>
+
   <div style="text-align:center;margin-top:40px">
     <a href="glossary.html" class="btn btn-outline" style="margin-right:12px">← Glossary</a>
     <a href="cheatsheet.html" class="btn btn-primary">Cheat Sheet →</a>

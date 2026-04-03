@@ -56,8 +56,14 @@
 
     <div class="toc"><h4>Contents</h4><ol>
       <li><a href="#jml">Joiner / Mover / Leaver Overview</a></li>
+      <li><a href="#personstatus">PersonStatus Field</a></li>
       <li><a href="#triggers">Date-Based Triggers</a></li>
+      <li><a href="#accountdefinition">Account Definitions</a></li>
       <li><a href="#birthright">Birthright Access</a></li>
+      <li><a href="#contractor">Contractor vs Employee Flows</a></li>
+      <li><a href="#rehire">Re-hire Scenarios</a></li>
+      <li><a href="#schedtasks">Scheduled Tasks Driving JML</a></li>
+      <li><a href="#hrfeed">HR Feed Import Patterns</a></li>
       <li><a href="#org">Org Hierarchy &amp; Managers</a></li>
       <li><a href="#rules">Account Enable / Disable Rules</a></li>
       <li><a href="#quiz4">Quiz</a></li>
@@ -82,7 +88,31 @@
                → Accounts deleted after retention period
                → Licences reclaimed</div>
 
-    <!-- 2 Triggers -->
+    <!-- 2 PersonStatus -->
+    <h2 id="personstatus" style="margin:32px 0 12px;color:var(--brand-dark)">2. PersonStatus Field — All Values</h2>
+    <p>The <code>PersonStatus</code> column on the Person table is a critical lifecycle indicator. Understanding
+       its values is tested in the OI-CPI exam and is essential for configuring lifecycle rules correctly.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Value</th><th>State</th><th>Meaning</th><th>Account Behaviour</th></tr></thead>
+      <tbody>
+        <tr><td><strong>0</strong></td><td>Active</td><td>Full-time active employee. Normal working state.</td><td>All accounts enabled and provisioned</td></tr>
+        <tr><td><strong>1</strong></td><td>Inactive / Leaver</td><td>Person has left or been deactivated. IsInActive=1 is set simultaneously.</td><td>Accounts disabled immediately; deleted after retention period</td></tr>
+        <tr><td><strong>2</strong></td><td>Temporary (Contractor)</td><td>Short-term contractor or temporary worker. Often same lifecycle as Active but with shorter retention.</td><td>Accounts provisioned; may have shorter ExitDate enforcement</td></tr>
+        <tr><td><strong>3</strong></td><td>Pre-hire / Future Joiner</td><td>Person record created for a future employee whose EntryDate has not yet arrived.</td><td>No accounts provisioned yet; provisioning queued for EntryDate</td></tr>
+        <tr><td><strong>4</strong></td><td>On Leave</td><td>Person is on parental leave, long-term sick leave, or sabbatical.</td><td>Configurable: accounts may remain active or be disabled depending on policy</td></tr>
+        <tr><td><strong>5</strong></td><td>Suspended / Investigation</td><td>Person is under HR investigation or access suspension.</td><td>Accounts disabled until status is resolved; not the same as permanent leaver</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div><strong>PersonStatus vs IsInActive:</strong> <code>IsInActive</code> is a bit field (0/1) that drives
+      most process chain conditions. <code>PersonStatus</code> provides more granularity. When designing lifecycle
+      rules, use <code>PersonStatus</code> for fine-grained logic and <code>IsInActive</code> as the primary
+      "should accounts be active?" flag.</div>
+    </div>
+
+    <!-- 2 Triggers (keep existing section, just update heading number) -->
+    <!-- 3 Triggers -->
     <h2 id="triggers" style="margin:32px 0 12px;color:var(--brand-dark)">2. Date-Based Triggers</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Field</th><th>Event Triggered</th><th>Typical Action</th></tr></thead>
@@ -99,7 +129,65 @@
       The "Evaluation of IT Shop orders" and "Recalculate role memberships" tasks are critical to JML automation.</div>
     </div>
 
-    <!-- 3 Birthright -->
+    <!-- 4 Account Definition -->
+    <h2 id="accountdefinition" style="margin:32px 0 12px;color:var(--brand-dark)">4. Account Definitions — Deep Dive</h2>
+    <p>An <strong>Account Definition</strong> is the configuration object that tells 1IM: "When should a person
+       get an account in this target system, and what properties should it have?" Without an Account Definition
+       assigned to a person's org unit, no account will ever be provisioned — even if the sync project is running.</p>
+
+    <h3 style="margin:20px 0 8px">How Account Definitions Work</h3>
+    <ol>
+      <li>An Account Definition is created for a target system (e.g., "AD Corp Users")</li>
+      <li>It is assigned to one or more org units (Departments, Localities, etc.) in Manager</li>
+      <li>All Persons in those org units <em>inherit</em> the Account Definition</li>
+      <li>When a Person's EntryDate is reached, 1IM sees the Account Definition and auto-creates the account</li>
+      <li>Account properties (OU placement, naming format, group membership) are defined in mapping scripts</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px">Creating an Account Definition in Manager</h3>
+    <div class="step-track">
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Navigate to Account Definitions</h3>
+          <p>Manager → <em>Active Directory</em> (or relevant target system) → <em>Basic configuration data</em>
+             → <em>Account definitions</em> → <em>Account definitions</em></p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Create new Account Definition</h3>
+          <p>Click <em>New</em>. Set: Name (e.g., "AD Corp Standard Users"), Description, target system,
+             and the <em>Manage level</em> (Unmanaged / Managed / Full managed)</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Configure account properties</h3>
+          <p>Set the default AD container (OU) for new accounts. Configure the User account name format
+             (e.g., {FirstName}.{LastName}). Set password policy and group assignments.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Assign to org units</h3>
+          <p>Navigate to <em>Assignments</em> tab → Add departments/localities that should receive this
+             Account Definition. All persons in those orgs will inherit it.</p></div>
+      </div>
+    </div>
+
+    <h3 style="margin:20px 0 8px">Auto-Assignment vs Manual Request</h3>
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Auto-Assignment (Birthright)</h4>
+        <p>Account Definition assigned to org unit → all persons in that org get the account automatically
+           when their EntryDate arrives. No user action required. Used for standard accounts every employee needs.</p>
+      </div>
+      <div class="card">
+        <h4>Manual Request (IT Shop)</h4>
+        <p>Account Definition exposed as an IT Shop service item → users must explicitly request it and
+           go through approval. Used for privileged or optional accounts (e.g., admin accounts, SAP access).</p>
+      </div>
+    </div>
+
+    <!-- 5 Birthright (keep existing) -->
+    <!-- 6 Contractor -->
     <h2 id="birthright" style="margin:32px 0 12px;color:var(--brand-dark)">3. Birthright Access</h2>
     <p><strong>Birthright access</strong> = the access every employee automatically receives based solely on their
        job function / org unit — without needing to request it.</p>
@@ -116,7 +204,106 @@
 
 <span class="cmt">-- 1IM evaluates this nightly and auto-assigns/removes role membership</span></div>
 
-    <!-- 4 Org -->
+    <!-- 6 Contractor vs Employee -->
+    <h2 id="contractor" style="margin:32px 0 12px;color:var(--brand-dark)">6. Contractor vs Employee Lifecycle Flows</h2>
+    <p>Contractors (external identities) follow a different lifecycle path from permanent employees.
+       1IM identifies contractors via <code>IsExternal = 1</code> on the Person record.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Attribute</th><th>Employee</th><th>Contractor (IsExternal=1)</th></tr></thead>
+      <tbody>
+        <tr><td>Provisioned accounts</td><td>Full set: AD, AAD, SAP, Exchange</td><td>Limited: AD only, no Exchange mailbox by default</td></tr>
+        <tr><td>Account retention on exit</td><td>30–90 days (configurable)</td><td>Shorter: 7–14 days (configurable)</td></tr>
+        <tr><td>HR feed source</td><td>Core HR system (e.g. Workday, SAP HCM)</td><td>Contractor management system or manually created</td></tr>
+        <tr><td>Org unit</td><td>Regular Department hierarchy</td><td>Often a separate "Contractors" Department branch</td></tr>
+        <tr><td>ExitDate enforcement</td><td>Driven by payroll termination date</td><td>Contract end date — often shorter and mandatory</td></tr>
+        <tr><td>Licence allocation</td><td>Full Microsoft 365 licence</td><td>Guest AAD account or no licence</td></tr>
+      </tbody>
+    </table></div>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div><strong>Contractor ExitDate:</strong> Always ensure contractor Person records have an ExitDate set
+      at creation. Contractors without an ExitDate can accumulate indefinitely, creating orphaned accounts
+      and compliance risks. Consider a maximum contract length policy enforced by a scheduled task.</div>
+    </div>
+
+    <!-- 7 Re-hire -->
+    <h2 id="rehire" style="margin:32px 0 12px;color:var(--brand-dark)">7. Re-hire Scenarios</h2>
+    <p>When a former employee rejoins the organisation, there are two approaches — each with different
+       implications for account history and audit trails:</p>
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Option A: Reactivate Existing Person Record</h4>
+        <p><strong>How:</strong> Set <code>IsInActive = 0</code>, update <code>EntryDate</code> to new hire date,
+           clear <code>ExitDate</code>.</p>
+        <p><strong>Pros:</strong> Preserves full history, same UID_Person preserves prior attestation records,
+           role history retained.</p>
+        <p><strong>Cons:</strong> Previous access entitlements must be carefully reviewed before reactivation.
+           Risk of accidentally re-granting old access.</p>
+      </div>
+      <div class="card">
+        <h4>Option B: Create New Person Record</h4>
+        <p><strong>How:</strong> Create a fresh Person row with a new UID_Person GUID. Treat as a brand-new joiner.</p>
+        <p><strong>Pros:</strong> Clean slate — no risk of inheriting old roles. Simpler process.</p>
+        <p><strong>Cons:</strong> Breaks audit trail continuity. Previous access history not linked. Two separate
+           PersonnelNumber records in the system.</p>
+      </div>
+    </div>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div><strong>Best practice:</strong> Most organisations prefer Option A (reactivate) for data integrity.
+      Implement a mandatory access review step in the re-hire process chain to ensure previous entitlements
+      are re-approved before being re-granted.</div>
+    </div>
+
+    <!-- 8 Scheduled Tasks -->
+    <h2 id="schedtasks" style="margin:32px 0 12px;color:var(--brand-dark)">8. Scheduled Tasks Driving JML</h2>
+    <p>JML processes are driven by scheduled tasks that run on the Job Server. Knowing these task names
+       is important for troubleshooting — if JML isn't firing, check whether these tasks are running:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Task Name</th><th>Default Schedule</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Maintenance of employees</strong></td><td>Daily (nightly)</td><td>Evaluates EntryDate and ExitDate on all Person records; fires Joiner/Leaver process chains for matching dates</td></tr>
+        <tr><td><strong>Recalculate role memberships</strong></td><td>Daily (nightly)</td><td>Re-evaluates dynamic role membership WHERE clauses; adds/removes persons from Business Roles</td></tr>
+        <tr><td><strong>Evaluation of IT Shop orders</strong></td><td>Every 15 minutes</td><td>Processes pending approval steps; triggers fulfilment for approved requests; handles ValidUntil expiry</td></tr>
+        <tr><td><strong>Process DBQueue (standard)</strong></td><td>Continuous (Job Server polls)</td><td>Executes all queued process steps including account provisioning triggered by the above tasks</td></tr>
+        <tr><td><strong>Check membership</strong></td><td>Daily</td><td>Verifies that actual target system memberships match 1IM's expected state; raises reconciliation corrections</td></tr>
+        <tr><td><strong>Attestation campaign progress</strong></td><td>Daily</td><td>Advances attestation campaigns; sends reminders; closes expired campaigns</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- In Manager: view scheduled tasks status</span>
+<span class="cmt">-- Navigate to: System → Schedules → Task scheduler</span>
+<span class="cmt">-- Or query SQL:</span>
+<span class="kw">SELECT</span> TaskName, LastRun, NextRun, IsActivated, LastRunResult
+<span class="kw">FROM</span> QBMSchedule
+<span class="kw">ORDER BY</span> LastRun <span class="kw">DESC</span>;</div>
+
+    <!-- 9 HR Feed -->
+    <h2 id="hrfeed" style="margin:32px 0 12px;color:var(--brand-dark)">9. HR Feed Import Patterns</h2>
+    <p>1IM is an authoritative identity store that is typically <em>fed</em> by an HR system.
+       The HR system is the source of truth for joiner/mover/leaver events. Three common integration patterns:</p>
+    <div class="grid grid-3">
+      <div class="card">
+        <h4>CSV Flat-File Feed</h4>
+        <p>HR system exports a CSV file daily (or triggered by change). 1IM's CSV/flat-file connector reads
+           the file and syncs Person records. Simple but not real-time.</p>
+        <p><span class="tag tag-green">Common in smaller orgs</span></p>
+      </div>
+      <div class="card">
+        <h4>Direct HR System Connector</h4>
+        <p>1IM connects directly to the HR system (SAP HCM, Workday, Oracle HCM) via a native connector.
+           Full bi-directional sync, near-real-time delta sync possible.</p>
+        <p><span class="tag tag-blue">Enterprise standard</span></p>
+      </div>
+      <div class="card">
+        <h4>SCIM Push from HR</h4>
+        <p>HR system pushes changes to 1IM's SCIM 2.0 inbound endpoint on the Application Server.
+           Event-driven, near-real-time. No polling required.</p>
+        <p><span class="tag tag-purple">Modern cloud pattern</span></p>
+      </div>
+    </div>
+
+    <!-- 4 Org (existing section, renumbered) -->
+    <!-- 10 Org -->
     <h2 id="org" style="margin:32px 0 12px;color:var(--brand-dark)">4. Org Hierarchy &amp; Managers</h2>
     <p>Three org objects shape a person's access and approvals:</p>
     <div class="table-wrap"><table>
@@ -149,7 +336,7 @@
     </div>
 
     <!-- QUIZ -->
-    <h2 id="quiz4" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <h2 id="quiz4" style="margin:32px 0 12px;color:var(--brand-dark)">12. Quiz</h2>
     <div id="quizStep4"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -172,7 +359,11 @@ IDAM.renderQuiz('quizStep4', [
   { q: "What does JML stand for in identity lifecycle management?",
     options: ["Job, Manager, Leaver","Joiner, Mover, Leaver","Join, Merge, Leave","Junior, Mid, Lead"],
     answer: 1,
-    explanation: "JML covers the three core lifecycle events: a new hire (Joiner), a role/department change (Mover), and a termination (Leaver). Each triggers a different process chain." },
+    explanation: "JML covers the three core lifecycle events: a new hire (Joiner), a role/department change (Mover), and a termination (Leaver)." },
+  { q: "Which PersonStatus value represents a pre-hire (future joiner) in 1IM?",
+    options: ["0","1","3","5"],
+    answer: 2,
+    explanation: "PersonStatus=3 indicates a pre-hire: the Person record exists but EntryDate has not yet arrived, so no accounts are provisioned yet." },
   { q: "Which event fires the Joiner process chain in 1IM?",
     options: ["Person.IsInActive set to 1","Person.EntryDate equals today","ADSAccount created in AD","IT Shop request approved"],
     answer: 1,
@@ -180,27 +371,31 @@ IDAM.renderQuiz('quizStep4', [
   { q: "What is the primary outcome of the Leaver process?",
     options: ["Creates accounts in all target systems","Disables accounts and removes entitlements","Moves the person to a new department","Runs a full reconciliation sync"],
     answer: 1,
-    explanation: "The Leaver process disables or deletes target-system accounts and strips entitlements, triggered when ExitDate is reached or IsInActive is set to 1." },
+    explanation: "The Leaver process disables or deletes accounts and strips entitlements when ExitDate is reached or IsInActive is set to 1." },
   { q: "In the JML model, which event fires when an employee's Department changes?",
     options: ["Joiner","Mover","Leaver","Termination"],
     answer: 1,
-    explanation: "A Mover event fires when key org attributes change (Department, CostCenter, Location, Manager). 1IM re-evaluates role memberships and adjusts entitlements for the new position." },
+    explanation: "A Mover event fires when key org attributes change (Department, CostCenter, Location, Manager). 1IM re-evaluates role memberships and adjusts entitlements." },
   { q: "What is 'birthright access' in One Identity Manager?",
     options: ["Access that must be requested via IT Shop","Admin access granted at installation","Access automatically assigned based on job function/org unit without a request","Access inherited from a parent department"],
     answer: 2,
     explanation: "Birthright access is entitlements automatically granted when a person joins, based on their role/department — implemented via dynamic membership rules on Business or Application Roles." },
-  { q: "What is an Account Definition in 1IM?",
-    options: ["A VB.Net script that builds SAMAccountName","A rule set defining when/how an account is created in a target system","A SQL view joining Person and ADSAccount","An attestation policy for AD accounts"],
+  { q: "Which scheduled task evaluates EntryDate and ExitDate daily to fire JML processes?",
+    options: ["Recalculate role memberships","Evaluation of IT Shop orders","Maintenance of employees","Check membership"],
+    answer: 2,
+    explanation: "'Maintenance of employees' is the daily scheduled task that evaluates all Person records' EntryDate and ExitDate columns and fires Joiner/Leaver process chains for matching dates." },
+  { q: "How does 1IM identify a contractor (external identity)?",
+    options: ["By their Department name containing 'Contractor'","By IsExternal = 1 on the Person record","By PersonStatus = 99","By the absence of an email address"],
     answer: 1,
-    explanation: "Account Definitions are assigned to org units so that persons inheriting that org unit automatically receive an account in the target system per the defined rules." },
-  { q: "Which Person field stores the direct manager relationship in 1IM?",
-    options: ["UID_Manager","UID_PersonHead","ManagerID","UID_Department"],
-    answer: 1,
-    explanation: "UID_PersonHead is a self-referential FK on the Person table that points to the person's direct manager — used in approval workflows and org chart visualisations." },
+    explanation: "IsExternal = 1 on the Person record flags a contractor. This flag can be used in lifecycle rules to apply shorter retention periods and limited account provisioning." },
   { q: "Best practice for account handling on a leaver's ExitDate is:",
-    options: ["Immediately delete all accounts","Disable accounts on Day 0, delete after retention period (30–90 days)","Archive accounts to a separate database","Keep accounts active for 6 months before review"],
+    options: ["Immediately delete all accounts","Disable accounts on Day 0, delete after a retention period (30–90 days)","Archive accounts to a separate database","Keep accounts active for 6 months"],
     answer: 1,
-    explanation: "Immediately deleting accounts on ExitDate prevents audit trails and blocks re-hire scenarios. Best practice is: disable on Day 0, delete after a configurable retention period (typically 30–90 days)." }
+    explanation: "Immediately deleting accounts prevents audit trails and blocks re-hire scenarios. Best practice: disable on Day 0, delete after a configurable retention period." },
+  { q: "When re-hiring a former employee, what is the main advantage of reactivating the existing Person record vs creating a new one?",
+    options: ["It is faster to create a new record","Reactivating preserves the full audit history and prior attestation records under the same UID_Person","A new record gets better system performance","There is no difference"],
+    answer: 1,
+    explanation: "Reactivating the existing Person record (same UID_Person) preserves full audit history, prior role assignments, and attestation records — critical for compliance. Creating a new record breaks audit trail continuity." }
 ]);
 document.getElementById('nextBtn4').addEventListener('click', function(e){
   e.preventDefault(); IDAM.saveProgress('step4',100);

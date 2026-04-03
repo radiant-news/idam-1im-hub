@@ -88,6 +88,9 @@
         <span class="tag tag-blue">~45 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Create a Synchronization Project to connect 1IM to an Active Directory domain and run your first full sync.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> 1IM installed; AD domain accessible from Job Server; service account created with Read permissions on target OU; LDAPS certificate exported from DC.
+      </div>
       <ul class="lab-objectives">
         <li>Open Synchronization Editor and create a new AD connector project</li>
         <li>Configure domain connection (LDAP, base DN, service account)</li>
@@ -95,6 +98,15 @@
         <li>Run a full synchronisation and verify results in Manager</li>
         <li>Check sync log for any mapping errors</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> DPRProjectionHistory shows CountInserted &gt; 0. ADSAccount table populated with user records. <code>SELECT COUNT(*) FROM ADSAccount</code> returns expected user count matching AD OU.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> "No objects imported" → verify Base DN is exact (copy from AD Attribute Editor, not typed). "LDAP bind failed" → check service account password and OU read permission. SSL error → import DC certificate into Windows cert store on Job Server.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> Run <code>SELECT TOP 5 SAMAccountName, DistinguishedName FROM ADSAccount</code> — real AD usernames should appear.
+      </div>
       <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
     </div>
 
@@ -106,6 +118,9 @@
         <span class="tag tag-blue">~30 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Manually create a Person record and watch 1IM automatically provision an AD account based on account definition rules.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Lab 1 complete (AD connector running). Account Definition created and assigned to an Org Unit. Job Server running with DBQueue processing enabled.
+      </div>
       <ul class="lab-objectives">
         <li>Create a new Person in Manager (FirstName, LastName, CentralAccount, Department)</li>
         <li>Assign an Account Definition to the person's org unit</li>
@@ -113,6 +128,15 @@
         <li>Wait for Job Server to process DBQueue — verify AD account created</li>
         <li>Change IsInActive = 1 — verify AD account disabled</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> AD account appears in target OU within 1–2 DBQueue cycles (~30 sec). <code>SELECT SAMAccountName, AccountIsDisabled FROM ADSAccount WHERE UID_Person IS NOT NULL</code> shows your new user. After setting IsInActive=1, AD account <code>userAccountControl</code> bit 0x2 is set (disabled).
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> Account not created → check <code>SELECT * FROM JobQueueInfo WHERE State=2</code> for errors; ensure Account Definition is correctly linked to the Org Unit. Account created but attributes wrong → review attribute mapping in Account Definition.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> In Active Directory Users &amp; Computers, verify the new account exists in the target OU with the correct sAMAccountName.
+      </div>
       <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
     </div>
 
@@ -124,6 +148,9 @@
         <span class="tag tag-blue">~50 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Build a complete IT Shop workflow: create a service item, configure manager approval, and test a full request-to-provision cycle.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Lab 1 &amp; 2 complete. At least one AD group synced into 1IM. IT Shop module licensed. Web Portal accessible. Two test user accounts (requester + manager with IsManager=1 relationship).
+      </div>
       <ul class="lab-objectives">
         <li>Create a Service Item (AccProduct) linked to an AD group</li>
         <li>Assign it to a Shelf inside a Shop in Manager</li>
@@ -131,6 +158,15 @@
         <li>Log in to the Web Portal as a test user and request the item</li>
         <li>Approve the request as the manager and verify AD group membership</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> PWO record created with OrderState=0 (New) then transitions to 1 (Approved) after manager action. AD group membership added. <code>SELECT OrderState, ValidUntil FROM PersonWantsOrg WHERE UID_Person='...'</code> shows OrderState=2 (Assigned).
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> Request stuck at OrderState=0 → approval task not generated; check Approval Policy is attached to the Service Item. Manager not receiving task → check the Manager relationship is set on the Person record. Web Portal not showing service item → ensure Shelf is assigned to the requester's IT Shop.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> In AD Users &amp; Computers, verify the test user is now a member of the requested group. OrderState in PersonWantsOrg = 2.
+      </div>
       <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
     </div>
 
@@ -142,6 +178,9 @@
         <span class="tag tag-blue">~40 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Create a Business Role with a dynamic membership condition and verify that 1IM automatically assigns it to matching identities.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Lab 2 complete. At least 3 test Person records with Department = "Finance". An AD group to use as the Business Role entitlement.
+      </div>
       <ul class="lab-objectives">
         <li>Create a Business Role "Finance Staff" in Manager</li>
         <li>Add a dynamic membership condition: Department = Finance AND IsInActive = 0</li>
@@ -149,6 +188,15 @@
         <li>Run "Recalculate role memberships" scheduled task manually</li>
         <li>Verify all Finance Department persons now have the AD group</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> PersonInBaseTree entries created with XOrigin=2 (dynamic) for all Finance persons. AD group membership provisioned for each. <code>SELECT COUNT(*) FROM PersonInBaseTree WHERE UID_Org='&lt;role UID&gt;' AND XOrigin=2</code> matches number of Finance persons.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> No members assigned → check dynamic condition syntax (use 1IM WHERE clause format, not SQL). Scheduled task not running → verify it is enabled under Manager → Scheduled Tasks. Members assigned but entitlement not provisioned → check AD group is correctly attached as a Role Entitlement.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> <code>SELECT p.Firstname, p.Lastname FROM Person p JOIN PersonInBaseTree pib ON p.UID_Person=pib.UID_Person WHERE pib.UID_Org='[your role UID]'</code> returns all Finance persons.
+      </div>
       <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
     </div>
 
@@ -160,6 +208,9 @@
         <span class="tag tag-blue">~45 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Configure and run an attestation campaign where managers certify their direct reports' access — then verify revocation on denial.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Labs 1–3 complete. At least one AD group with members assigned via IT Shop. Manager relationships set on Person records. Attestation module licensed.
+      </div>
       <ul class="lab-objectives">
         <li>Create an Attestation Policy: "User Access — Manager certifies direct reports"</li>
         <li>Set scope to a specific Department or AD group</li>
@@ -167,6 +218,15 @@
         <li>Log in as a manager in Web Portal and certify (Approve/Deny) cases</li>
         <li>Deny one access entry — verify it is automatically revoked in the target</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> AttestationCase records created for each in-scope access item. After manager approves/denies, IsApproved/IsDenied columns set. Denied item triggers PersonWantsOrg OrderState change to 5 (Unsubscribed) and group membership removed from AD.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> No attestation cases created → check attestation scope SQL is correct; verify policy is Active. Denial not revoking access → ensure policy is set to Closed-Loop (auto-deprovision on deny). Manager not seeing tasks → check Manager relationship on Person and Web Portal role assignment.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> <code>SELECT IsApproved, IsDenied, XObjectKey FROM AttestationCase WHERE UID_AttestationPolicy='[policy UID]'</code> shows at least one denied case, and the corresponding AD group membership is removed.
+      </div>
       <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
     </div>
 
@@ -178,6 +238,9 @@
         <span class="tag tag-blue">~60 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Write a VB.Net script in Designer that fires on a Person Update event and logs the changed fields to the Job Server log.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Lab 2 complete. Designer installed (separate installer from main 1IM). Basic VB.Net familiarity helpful. Job Server running.
+      </div>
       <ul class="lab-objectives">
         <li>Open Designer → Script Editor — create a new VB.Net script</li>
         <li>Use <code>Value("CentralAccount")</code> and <code>Conn.LogInfo()</code> to log person details</li>
@@ -186,6 +249,15 @@
         <li>Update a Person in Manager — verify log entry appears in Job Server log</li>
         <li>View the log using LogInsights tool from GitHub</li>
       </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> After Person update, JobQueueInfo contains a new entry for your custom process. Log file at <code>%ProgramData%\One Identity\One Identity Manager\Log\</code> contains your <code>LogInfo</code> message with the CentralAccount value.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> Compile error in Designer → check VB.Net syntax; <code>Value()</code> must match exact column name. Process not triggering → ensure the Process is Active and the Event (Update) is correctly set. Log not updating → check Job Server is running; view Job Server status in Manager → Administration.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> Search the Job Server log for your LogInfo message string using LogInsights. The message should contain the updated person's CentralAccount value.
+      </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
         <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
         <a href="https://github.com/OneIdentity/IdentityManager.LogInsights" target="_blank" class="btn btn-outline btn-sm">LogInsights ↗</a>
@@ -201,6 +273,9 @@
         <span class="tag tag-blue">~45 min</span>
       </div>
       <p style="font-size:.9rem;margin-bottom:8px">Identify and resolve a stuck entry in the DBQueue (JobQueueInfo table). Use SQL queries and Job Server logs to diagnose why a process step is failing and re-queuing.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Any lab from 1–6 complete; an operational 1IM environment. SQL access to the 1IM database. LogInsights installed. Deliberately break something (e.g. revoke service account permission) to generate a stuck queue entry, or use an existing error from a previous lab.
+      </div>
       <ul class="lab-objectives">
         <li>Run <code>SELECT TOP 20 * FROM JobQueueInfo WHERE State=2 ORDER BY CreateDate DESC</code> to find stuck entries</li>
         <li>Read the <code>ErrorMessage</code> column to identify the failing process step and root cause</li>
@@ -209,14 +284,14 @@
         <li>Fix the underlying cause (e.g. missing service account permission, null reference, incorrect base DN)</li>
         <li>Restart the One Identity Manager Job Service in <code>services.msc</code> and verify stuck entries clear</li>
       </ul>
-      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:12px 0;font-size:.82rem;font-family:monospace;color:var(--brand-dark)">
-        -- Find stuck entries (State 2 = error / re-queuing)<br>
-        SELECT TOP 20 TaskName, ErrorMessage, RetryCount, CreateDate<br>
-        FROM JobQueueInfo<br>
-        WHERE State = 2<br>
-        ORDER BY CreateDate DESC;<br><br>
-        -- Check overall queue health<br>
-        SELECT State, COUNT(*) AS Cnt FROM JobQueueInfo GROUP BY State;
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> After fix + Job Service restart, <code>SELECT COUNT(*) FROM JobQueueInfo WHERE State=2</code> returns 0 (or lower). The originally failing operation completes successfully.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> Entries re-appear after restart → root cause not fixed; re-read ErrorMessage carefully. Queue grows but nothing processes → Job Server not running; check services.msc and Event Viewer for Service Control errors.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> <code>SELECT State, COUNT(*) FROM JobQueueInfo GROUP BY State</code> — State=2 count = 0. Resolved process successfully completes and result visible in Manager.
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
         <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
@@ -225,6 +300,108 @@
     </div>
 
   </div><!-- labs list -->
+
+  <!-- New Labs 8–10 -->
+  <h2 style="color:var(--brand-dark);margin:40px 0 20px;font-size:1.4rem">Additional Labs</h2>
+  <div style="display:flex;flex-direction:column;gap:20px">
+
+    <div class="lab-card advanced">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">🔷</span>
+        <h3>Lab 8 — Connect a SAP System via RFC</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~60 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Create a 1IM SAP connector, import SAP users and roles, and provision a new SAP account from a 1IM Person record.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Access to a SAP system (SAP IDES, SAP trial, or sandbox). SAP .NET Connector (NCo 3.1 x64) installed on Job Server. RFC service account created in SAP with S_RFC and S_USER_GRP auth objects. 1IM version 8.x or later.
+      </div>
+      <ul class="lab-objectives">
+        <li>Install SAP NCo 3.1 DLLs in 1IM installation directory on Job Server</li>
+        <li>Create a new SAP connector in Synchronization Editor; enter host, sysnum, client, RFC user credentials</li>
+        <li>Run schema discovery — confirm SAPUser, SAPRole, SAPProfile object types appear</li>
+        <li>Run Full Import — verify SAPUser records appear in 1IM database</li>
+        <li>Run <code>SELECT TOP 10 Bname, LastName, UserType FROM SAPUser</code> to confirm data</li>
+        <li>Create a Person in 1IM Manager; assign a SAP Account Definition; verify SAP user created via <code>BAPI_USER_CREATE1</code></li>
+        <li>Lock the SAP account from 1IM (set IsInActive=1) — verify <code>BAPI_USER_LOCK</code> fired and SAP user is locked</li>
+      </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> SAPUser table populated. New SAP account visible in SAP transaction SU01. Lock status visible in SAP SU01 → Logon Data → Lock field.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> "NCo library not found" → verify sapnco.dll is 64-bit and in 1IM bin folder. RFC auth error → run SU53 as RFC user in SAP immediately after failure; add missing auth objects. BNAME too long → adjust username script to produce max 12-char uppercase username.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> <code>SELECT Bname, IsLocked, UID_Person FROM SAPUser WHERE UID_Person IS NOT NULL</code> returns your provisioned user with IsLocked=0 (or 1 after lock test).
+      </div>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card advanced">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">⚖️</span>
+        <h3>Lab 9 — Create a Segregation of Duties (SoD) Rule</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~45 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Define a SoD rule that prevents a person from holding two conflicting roles, observe violation detection, and create an exception with a justification.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Labs 2–4 complete. At least two Business Roles or AD groups created. Compliance module licensed. A test Person who can be assigned both conflicting roles.
+      </div>
+      <ul class="lab-objectives">
+        <li>In Manager → Compliance → Compliance Rules → create a new SoD rule "AP and AR Conflict"</li>
+        <li>Set Rule Type to Hard Block (prevents IT Shop assignment if rule violated)</li>
+        <li>Add two conflicting roles as the two rule sides (e.g. "AP Processor" and "AR Processor")</li>
+        <li>Assign both roles to a test Person and run the compliance recalculation scheduled task</li>
+        <li>Verify a SodViolation record is created: <code>SELECT * FROM SodViolation WHERE UID_Person='...'</code></li>
+        <li>Attempt to request the second role via IT Shop — confirm it is blocked (Hard Block)</li>
+        <li>Create a SoD Exception with a justification comment and set an expiry date</li>
+      </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> SodViolation record created with UID_Person, UID_SodRule populated. Hard Block prevents IT Shop request completion. After exception created, <code>SodViolation.ExceptionComment</code> populated and request allowed through.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> No violation created → check compliance recalculation ran; verify both roles are correctly referenced in SoD rule. Hard Block not firing → confirm Rule Type is set to Hard Block (not Soft). Exception not working → check exception approval workflow is complete.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> <code>SELECT sr.RuleName, sv.ExceptionComment, sv.ExceptionEndDate FROM SodViolation sv JOIN SodRule sr ON sv.UID_SodRule=sr.UID_SodRule WHERE sv.UID_Person='[test person UID]'</code> returns your rule and exception.
+      </div>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+    <div class="lab-card advanced">
+      <div class="lab-meta">
+        <span style="font-size:1.6rem">🧩</span>
+        <h3>Lab 10 — Extend the Schema with a Custom Column</h3>
+        <span class="tag tag-red">Advanced</span>
+        <span class="tag tag-blue">~50 min</span>
+      </div>
+      <p style="font-size:.9rem;margin-bottom:8px">Add a custom column to the Person table using Designer's schema extension feature, deploy it to the database, and display it in the Manager UI.</p>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Prerequisites:</strong> Designer installed. Database Administrator rights on the 1IM SQL database. Basic understanding of 1IM schema from Step 3. Recommended: take a DB backup before this lab.
+      </div>
+      <ul class="lab-objectives">
+        <li>Open Designer → Schema Extensions → Person table → Add Column</li>
+        <li>Name the column <code>CCC_BadgeNumber</code> (String, length 20); add a display name</li>
+        <li>Save in the Custom Layer (CCC_ prefix ensures upgrade safety)</li>
+        <li>In Designer → Compile → Deploy to Database — confirm ALTER TABLE executed</li>
+        <li>Verify in SQL: <code>SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='Person' AND COLUMN_NAME='CCC_BadgeNumber'</code></li>
+        <li>In Designer → Forms → PersonEdit form → drag CCC_BadgeNumber field onto the form</li>
+        <li>Open Manager → Persons → edit a Person — confirm CCC_BadgeNumber field appears and saves a value</li>
+      </ul>
+      <div style="background:#e8f5e9;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#2e7d32">
+        <strong>Expected Results:</strong> CCC_BadgeNumber column exists in SQL Person table. Field visible in Manager person form. Value entered in Manager persists: <code>SELECT CCC_BadgeNumber FROM Person WHERE CentralAccount='testuser'</code> returns the entered value.
+      </div>
+      <div style="background:#fff3e0;border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem;color:#e65100">
+        <strong>Troubleshooting:</strong> Deploy fails with "Column already exists" → column was partially deployed; check SQL and drop if needed. Form field not appearing → refresh Manager (F5); check form is saved and deployed in Designer. Column missing after upgrade → should not happen with CCC_ prefix in Custom Layer; if it does, check Custom Layer was correctly set during column creation.
+      </div>
+      <div style="background:var(--bg-page);border-radius:6px;padding:12px;margin:8px 0;font-size:.85rem">
+        <strong>Completion Checkpoint:</strong> Enter a badge number value in Manager for a test Person and save. Run <code>SELECT CentralAccount, CCC_BadgeNumber FROM Person WHERE CCC_BadgeNumber IS NOT NULL</code> — your entered value appears.
+      </div>
+      <a href="https://docs.oneidentity.com" target="_blank" class="btn btn-outline btn-sm">Reference Docs ↗</a>
+    </div>
+
+  </div><!-- additional labs -->
 
   <div style="text-align:center;margin-top:48px">
     <a href="../steps/step1.html" class="btn btn-outline" style="margin-right:12px">← Back to Curriculum</a>

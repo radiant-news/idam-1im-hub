@@ -55,16 +55,21 @@
     </div>
 
     <div class="toc"><h4>Contents</h4><ol>
-      <li><a href="#overview">Designer Overview</a></li>
+      <li><a href="#overview">Designer Overview &amp; UI Navigation</a></li>
+      <li><a href="#customlayer">Custom Layer vs Base Configuration</a></li>
       <li><a href="#processes">Process Chains &amp; Steps</a></li>
+      <li><a href="#processcall">ProcessCall Sub-Orchestration</a></li>
+      <li><a href="#componentcall">ComponentCall Parameters</a></li>
       <li><a href="#events">Event-Driven Automation</a></li>
-      <li><a href="#scripting">VB.Net Scripting</a></li>
+      <li><a href="#scripting">VB.Net Scripting &amp; Error Handling</a></li>
+      <li><a href="#mailtemplate">Mail Template Creation</a></li>
+      <li><a href="#schemaext">Schema Extension — Adding a Custom Column</a></li>
       <li><a href="#api">Key API Objects</a></li>
       <li><a href="#quiz6">Quiz</a></li>
     </ol></div>
 
     <!-- 1 Overview -->
-    <h2 id="overview" style="margin:32px 0 12px;color:var(--brand-dark)">1. Designer Overview</h2>
+    <h2 id="overview" style="margin:32px 0 12px;color:var(--brand-dark)">1. Designer Overview &amp; UI Navigation</h2>
     <p>The <strong>Designer</strong> is the primary configuration IDE for 1IM. It is a Windows fat-client tool used to:</p>
     <ul style="margin:10px 0 10px 24px;line-height:2">
       <li>Create and edit <strong>process chains</strong> (automation workflows)</li>
@@ -80,8 +85,91 @@
       on top of the base 1IM config — this allows upgrades without overwriting customisations.</div>
     </div>
 
-    <!-- 2 Processes -->
-    <h2 id="processes" style="margin:32px 0 12px;color:var(--brand-dark)">2. Process Chains &amp; Steps</h2>
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Designer UI layout</h3>
+    <div class="code-block"><span class="cmt">┌─────────────────────────────────────────────────────────────────────┐
+│  Menu bar: Database | Edit | View | Tools | Help                    │
+├──────────────────┬──────────────────────────────────────────────────┤
+│  Navigation Tree │  Work Area (tabbed editor)                       │
+│  ┌─ Base data    │  ┌──────────────────────────────────────────────┐│
+│  │  ├─ Processes │  │ Process Chain: "AD Account Provisioning"     ││
+│  │  ├─ Scripts   │  │  Step 1  [Condition]  ──►  Step 2 [DB Op]   ││
+│  │  ├─ Mail Tmpl │  │  Step 2  [DB Op]      ──►  Step 3 [CompCall]││
+│  │  └─ Schema    │  └──────────────────────────────────────────────┘│
+│  └─ ...          │  Properties panel (bottom)                       │
+└──────────────────┴──────────────────────────────────────────────────┘</span></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Key navigation tree nodes</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Tree Node</th><th>What It Contains</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Base data → Processes</strong></td><td>All process chains, grouped by target table (e.g. Person, ADSAccount)</td></tr>
+        <tr><td><strong>Base data → Scripts</strong></td><td>Standalone VB.Net functions callable from process steps or column scripts</td></tr>
+        <tr><td><strong>Base data → Mail definitions</strong></td><td>Mail templates (subject + HTML body with token substitution)</td></tr>
+        <tr><td><strong>Base data → Schema extensions</strong></td><td>Custom columns, virtual columns, column display names</td></tr>
+        <tr><td><strong>Base data → Job server</strong></td><td>Job Server registration, queue, component assignments</td></tr>
+        <tr><td><strong>Security → Program functions</strong></td><td>Feature flags used by role-based access control</td></tr>
+        <tr><td><strong>Web Portal → Navigation</strong></td><td>Menu items and tile configuration for the Angular Web Portal</td></tr>
+        <tr><td><strong>Object dependencies</strong></td><td>Where-used graph for any object — shows what references a script, table, or process</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Compile and deploy workflow</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Make changes in Designer (edit a process, add a script, modify a template).</li>
+      <li>Click <strong>Database → Compile database</strong> (or press F5).
+          Designer validates all VB.Net scripts for syntax errors and cross-references.</li>
+      <li>If compile succeeds, click <strong>Database → Deploy database</strong>.
+          This writes the compiled configuration to the database transport tables.</li>
+      <li>The Job Server picks up new configuration at next poll cycle (default 60 seconds)
+          or immediately when restarted.</li>
+      <li>Web Portal picks up changes at next IIS application pool recycle (or portal restart).</li>
+    </ol>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>Always compile in a <strong>development/test environment</strong> first. A compile error
+      leaves a flag in the database that prevents the Job Server from processing jobs until it is
+      resolved. In production this causes a complete processing halt.</div>
+    </div>
+
+    <!-- 2 Custom Layer -->
+    <h2 id="customlayer" style="margin:32px 0 12px;color:var(--brand-dark)">2. Custom Layer vs Base Configuration</h2>
+    <p>1IM uses a <strong>layered configuration model</strong>. Every object in Designer has a
+    <em>configuration layer</em> that determines whether it is base product code or a customer
+    customisation.</p>
+
+    <div class="grid-2" style="gap:16px;margin-bottom:16px">
+      <div class="card" style="border-left:4px solid var(--brand-primary)">
+        <h3>Base Layer (VI)</h3>
+        <p>Delivered by One Identity with the product. Prefixed <code>VI_</code> or no prefix.
+        <strong>Never modify</strong> base objects — changes will be overwritten on upgrade.</p>
+      </div>
+      <div class="card" style="border-left:4px solid var(--brand-accent)">
+        <h3>Custom Layer (CCC)</h3>
+        <p>Customer-created objects. Conventionally prefixed <code>CCC_</code>. These survive
+        upgrades because the upgrade installer never touches objects in the custom layer.</p>
+      </div>
+    </div>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Overriding a base process chain</h3>
+    <p>If a base process chain needs modification (e.g. adding an extra step to AD account
+    provisioning), the correct approach is <strong>not</strong> to edit the base process but to:</p>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In Designer, right-click the base process → <strong>Create a customisation</strong>.
+          This creates a copy in the custom layer under your <code>CCC_</code> namespace.</li>
+      <li>Add the new step to your custom process.</li>
+      <li>Set the base process to <strong>Inactive</strong> — the custom layer version takes precedence.</li>
+      <li>On upgrade: the base process is updated by the installer but remains inactive;
+          your custom version continues to run. Review release notes and re-apply any needed
+          base changes to your custom copy.</li>
+    </ol>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>The <strong>migration assistant</strong> in Designer (Tools → Compare with reference installation)
+      highlights custom objects that differ from the new version's base and helps you merge safely.</div>
+    </div>
+
+    <!-- 3 Processes -->
+    <h2 id="processes" style="margin:32px 0 12px;color:var(--brand-dark)">3. Process Chains &amp; Steps</h2>
     <p>Automation in 1IM flows through <strong>Process Chains</strong> — ordered lists of <strong>Process Steps</strong>:</p>
     <div class="code-block"><span class="cmt">-- Conceptual structure</span>
 
@@ -89,23 +177,103 @@
     │
     ├── <span class="fn">Step 1</span>: Check if AD account already exists  (Condition)
     ├── <span class="fn">Step 2</span>: Create ADSAccount record in 1IM DB    (DB operation)
-    ├── <span class="fn">Step 3</span>: Set password via Job Server             (Component call)
+    ├── <span class="fn">Step 3</span>: Set password via Job Server             (ComponentCall)
     ├── <span class="fn">Step 4</span>: Add to default AD groups               (DB operation)
     └── <span class="fn">Step 5</span>: Send welcome email                      (Mail component)</div>
 
     <div class="table-wrap" style="margin-top:16px"><table>
-      <thead><tr><th>Step Type</th><th>What It Does</th></tr></thead>
+      <thead><tr><th>Step Type</th><th>What It Does</th><th>Key Properties</th></tr></thead>
       <tbody>
-        <tr><td>ComponentCall</td><td>Calls a Job Server component (e.g., AD connector, SMTP mailer)</td></tr>
-        <tr><td>ScriptCall</td><td>Runs a VB.Net script defined in the Script Editor</td></tr>
-        <tr><td>ProcessCall</td><td>Spawns a child process chain</td></tr>
-        <tr><td>DBOperation</td><td>Direct database read/write on 1IM objects</td></tr>
+        <tr><td><strong>ComponentCall</strong></td><td>Calls a Job Server component (e.g., AD connector, SMTP mailer)</td><td>Component name, parameter mapping</td></tr>
+        <tr><td><strong>ScriptCall</strong></td><td>Runs a VB.Net script function defined in the Script Editor</td><td>Script name, return value handling</td></tr>
+        <tr><td><strong>ProcessCall</strong></td><td>Spawns a child process chain (sub-orchestration)</td><td>Child process name, parameter passing</td></tr>
+        <tr><td><strong>DBOperation</strong></td><td>Direct database read/write on 1IM objects (insert, update, delete)</td><td>Table, Where clause, column assignments</td></tr>
+        <tr><td><strong>Condition</strong></td><td>Evaluates a VB.Net boolean expression; branches to pass/fail paths</td><td>Expression, next-step-on-true/false</td></tr>
       </tbody>
     </table></div>
 
-    <!-- 3 Events -->
-    <h2 id="events" style="margin:32px 0 12px;color:var(--brand-dark)">3. Event-Driven Automation</h2>
-    <p>Process chains are triggered by <strong>events</strong> on database objects:</p>
+    <!-- 4 ProcessCall -->
+    <h2 id="processcall" style="margin:32px 0 12px;color:var(--brand-dark)">4. ProcessCall Sub-Orchestration</h2>
+    <p>A <strong>ProcessCall</strong> step invokes another process chain as a child, allowing complex
+    workflows to be decomposed into reusable sub-processes. This is 1IM's equivalent of calling a
+    subroutine.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Why use ProcessCall?</h3>
+    <ul style="margin:0 0 16px 24px;line-height:2">
+      <li>Reuse the same notification logic from multiple parent processes without duplication.</li>
+      <li>Simplify debugging — a child process runs and logs independently.</li>
+      <li>Apply different Job Server queue priorities to parent vs child steps.</li>
+      <li>Child processes can be run <em>synchronously</em> (parent waits) or
+          <em>asynchronously</em> (parent continues immediately).</li>
+    </ul>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Passing parameters to a child process</h3>
+    <p>Parameters are passed via <strong>process step parameters</strong> (name-value pairs set on
+    the ProcessCall step). The child process reads them using <code>Value("ParameterName")</code>.</p>
+    <div class="code-block"><span class="cmt">-- Parent process step (ProcessCall type):</span>
+Child process name: <span class="fn">CCC_SendWelcomeEmail</span>
+Parameters:
+  RecipientEmail  = <span class="fn">Value("DefaultEmailAddress")</span>
+  RecipientName   = <span class="fn">Value("Firstname") &amp; " " &amp; Value("Lastname")</span>
+  ManagerEmail    = <span class="fn">GetManagerEmail()</span>   <span class="cmt">-- calls a script</span>
+
+<span class="cmt">-- Child process (CCC_SendWelcomeEmail) reads:</span>
+<span class="kw">Dim</span> recipient <span class="kw">As String</span> = Value(<span class="fn">"RecipientEmail"</span>)
+<span class="kw">Dim</span> name      <span class="kw">As String</span> = Value(<span class="fn">"RecipientName"</span>)</div>
+
+    <!-- 5 ComponentCall -->
+    <h2 id="componentcall" style="margin:32px 0 12px;color:var(--brand-dark)">5. ComponentCall Parameters</h2>
+    <p>A <strong>ComponentCall</strong> step invokes a registered Job Server component — a compiled
+    .NET assembly that performs an action outside the database (e.g. write to AD, send email,
+    call a REST API).</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Common components and their parameters</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Component</th><th>Purpose</th><th>Key Parameters</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>ADSWrite</code></td>
+          <td>Write attribute changes to Active Directory</td>
+          <td><code>UID_ADSAccount</code>, <code>ObjectGUID</code>, attribute list</td>
+        </tr>
+        <tr>
+          <td><code>ADSCreateAccount</code></td>
+          <td>Create a new AD user object</td>
+          <td><code>UID_ADSAccount</code>, target OU DN, initial password</td>
+        </tr>
+        <tr>
+          <td><code>SendMail</code></td>
+          <td>Send an email using an SMTP mail template</td>
+          <td><code>MailTemplateUID</code>, <code>ToAddress</code>, substitution values</td>
+        </tr>
+        <tr>
+          <td><code>DPRSync</code></td>
+          <td>Trigger an on-demand sync project run</td>
+          <td><code>ProjectName</code>, sync type (Full / Delta / Provision)</td>
+        </tr>
+        <tr>
+          <td><code>SetPassword</code></td>
+          <td>Set or reset a password on a target account</td>
+          <td><code>UID_ADSAccount</code>, password value (encrypted at rest)</td>
+        </tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Parameter value sources</h3>
+    <p>Each ComponentCall parameter value can be sourced from:</p>
+    <ul style="margin:0 0 16px 24px;line-height:2">
+      <li><strong>Literal</strong>: a hard-coded constant (e.g. <code>"SMTP:relay.corp.com"</code>)</li>
+      <li><strong>Value reference</strong>: <code>Value("ColumnName")</code> — from the triggering object</li>
+      <li><strong>Script</strong>: a VB.Net expression evaluated at runtime</li>
+      <li><strong>Configuration key</strong>: a system parameter from the 1IM config table
+          (<code>QBMParameter</code>)</li>
+    </ul>
+
+    <!-- 6 Events -->
+    <h2 id="events" style="margin:32px 0 12px;color:var(--brand-dark)">6. Event-Driven Automation</h2>
+    <p>Process chains are triggered by <strong>events</strong> on database objects.
+    Events are attached on the process chain header, specifying which table and event type
+    activates the chain:</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Event</th><th>Fires When</th><th>Common Use</th></tr></thead>
       <tbody>
@@ -114,55 +282,152 @@
         <tr><td><code>Delete</code></td><td>Row deleted</td><td>ADSAccount deleted → write deletion to AD</td></tr>
         <tr><td><code>Assign</code></td><td>M:N assignment record created</td><td>Role assigned → provision entitlement</td></tr>
         <tr><td><code>Unassign</code></td><td>M:N assignment record removed</td><td>Role removed → revoke entitlement</td></tr>
+        <tr><td><code>Custom</code></td><td>Explicit call via <code>Conn.RaiseCustomEvent()</code></td><td>Scheduled tasks, external API triggers</td></tr>
       </tbody>
     </table></div>
 
-    <!-- 4 Scripting -->
-    <h2 id="scripting" style="margin:32px 0 12px;color:var(--brand-dark)">4. VB.Net Scripting</h2>
-    <p>Scripts are written in <strong>VB.Net</strong> (not C#) inside Designer's Script Editor. They run inside the Job Server process.</p>
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Column-based condition filtering</h3>
+    <p>A process chain can have a <strong>trigger condition</strong> — a VB.Net expression that
+    prevents the chain from running unless a specific column change occurred.
+    Example: only fire the "disable accounts" chain when <code>IsInActive</code> changed from
+    <code>0</code> to <code>1</code> (not on every Person update):</p>
+    <div class="code-block"><span class="cmt">-- Process chain trigger condition (VB.Net expression):</span>
+<span class="kw">If</span> Value(<span class="fn">"IsInActive"</span>) = <span class="fn">1</span> <span class="kw">AndAlso</span> OldValue(<span class="fn">"IsInActive"</span>) = <span class="fn">0</span> <span class="kw">Then</span>
+    <span class="kw">Return True</span>   <span class="cmt">-- run this chain</span>
+<span class="kw">Else</span>
+    <span class="kw">Return False</span>  <span class="cmt">-- skip it</span>
+<span class="kw">End If</span></div>
+
+    <!-- 7 Scripting -->
+    <h2 id="scripting" style="margin:32px 0 12px;color:var(--brand-dark)">7. VB.Net Scripting &amp; Error Handling</h2>
+    <p>Scripts are written in <strong>VB.Net</strong> (not C#) inside Designer's Script Editor.
+    They run inside the Job Server process and have access to the full 1IM API.</p>
 
     <p style="font-weight:700;margin:16px 0 6px">Example 1 — Write to the log:</p>
     <div class="code-block"><span class="kw">Sub</span> <span class="fn">LogExample</span>()
     <span class="cmt">' Write a message to the 1IM Job Server log</span>
-    Conn.LogInfo(<span class="str">"Script started for person: "</span> &amp; Value(<span class="str">"CentralAccount"</span>))
+    Conn.LogInfo(<span class="fn">"Script started for person: "</span> &amp; Value(<span class="fn">"CentralAccount"</span>))
 <span class="kw">End Sub</span></div>
 
-    <p style="font-weight:700;margin:16px 0 6px">Example 2 — Read a related object:</p>
+    <p style="font-weight:700;margin:16px 0 6px">Example 2 — Read a related object with null guard:</p>
     <div class="code-block"><span class="kw">Function</span> <span class="fn">GetManagerEmail</span>() <span class="kw">As String</span>
-    <span class="cmt">' Get the manager's email from the current Person's manager FK</span>
+    <span class="kw">Dim</span> managerUID <span class="kw">As String</span> = Value(<span class="fn">"UID_PersonHead"</span>).ToString()
+    <span class="kw">If</span> <span class="fn">String</span>.IsNullOrEmpty(managerUID) <span class="kw">Then Return</span> <span class="fn">""</span>
+
     <span class="kw">Dim</span> mgr <span class="kw">As</span> ISingleDbObject
-    mgr = Session.Source().GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_PersonHead"</span>))
-    <span class="kw">If Not</span> mgr <span class="kw">Is Nothing Then</span>
-        <span class="kw">Return</span> mgr.GetValue(<span class="str">"DefaultEmailAddress"</span>).ToString()
-    <span class="kw">End If</span>
-    <span class="kw">Return</span> <span class="str">""</span>
+    mgr = Session.Source().GetObject(<span class="fn">"Person"</span>, managerUID)
+    <span class="kw">If</span> mgr <span class="kw">Is Nothing Then Return</span> <span class="fn">""</span>
+    <span class="kw">Return</span> mgr.GetValue(<span class="fn">"DefaultEmailAddress"</span>).ToString()
 <span class="kw">End Function</span></div>
 
-    <p style="font-weight:700;margin:16px 0 6px">Example 3 — Update a field via UnitOfWork:</p>
-    <div class="code-block"><span class="kw">Sub</span> <span class="fn">SetDisplayName</span>()
+    <p style="font-weight:700;margin:16px 0 6px">Example 3 — Try/Catch error handling pattern:</p>
+    <div class="code-block"><span class="kw">Function</span> <span class="fn">SafeSetExtensionAttribute</span>(attrValue <span class="kw">As String</span>) <span class="kw">As Boolean</span>
+    <span class="kw">Try</span>
+        <span class="kw">Dim</span> uow <span class="kw">As</span> IUnitOfWork = Session.StartUnitOfWork()
+        <span class="kw">Dim</span> obj <span class="kw">As</span> ISingleDbObject
+        obj = uow.GetObject(<span class="fn">"ADSAccount"</span>, Value(<span class="fn">"UID_ADSAccount"</span>))
+        <span class="kw">If</span> obj <span class="kw">Is Nothing Then</span>
+            Conn.LogWarning(<span class="fn">"ADSAccount not found: "</span> &amp; Value(<span class="fn">"UID_ADSAccount"</span>))
+            <span class="kw">Return False</span>
+        <span class="kw">End If</span>
+        obj.PutValue(<span class="fn">"ExtensionAttribute1"</span>, attrValue)
+        uow.Commit()
+        <span class="kw">Return True</span>
+    <span class="kw">Catch</span> ex <span class="kw">As</span> Exception
+        Conn.LogError(<span class="fn">"SafeSetExtensionAttribute failed: "</span> &amp; ex.Message)
+        <span class="kw">Return False</span>
+    <span class="kw">End Try</span>
+<span class="kw">End Function</span></div>
+
+    <p style="font-weight:700;margin:16px 0 6px">Example 4 — Query a collection (multi-row result):</p>
+    <div class="code-block"><span class="kw">Sub</span> <span class="fn">DisableAllAccountsForPerson</span>()
+    <span class="kw">Dim</span> uid <span class="kw">As String</span> = Value(<span class="fn">"UID_Person"</span>).ToString()
+    <span class="kw">Dim</span> coll <span class="kw">As</span> IEntityCollection
+    coll = Session.Source().GetCollection(<span class="fn">"ADSAccount"</span>, _
+              <span class="fn">"UID_Person = '"</span> &amp; uid &amp; <span class="fn">"'"</span>)
     <span class="kw">Dim</span> uow <span class="kw">As</span> IUnitOfWork = Session.StartUnitOfWork()
-    <span class="kw">Dim</span> obj <span class="kw">As</span> ISingleDbObject
-    obj = uow.GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_Person"</span>))
-    obj.PutValue(<span class="str">"XUserText1"</span>, <span class="str">"Updated by script"</span>)
+    <span class="kw">For Each</span> acct <span class="kw">As</span> ISingleDbObject <span class="kw">In</span> coll
+        acct.PutValue(<span class="fn">"AccountIsDisabled"</span>, <span class="fn">True</span>)
+    <span class="kw">Next</span>
     uow.Commit()
+    Conn.LogInfo(<span class="fn">"Disabled "</span> &amp; coll.Count &amp; <span class="fn">" accounts for "</span> &amp; uid)
 <span class="kw">End Sub</span></div>
 
-    <!-- 5 API Objects -->
-    <h2 id="api" style="margin:32px 0 12px;color:var(--brand-dark)">5. Key API Objects</h2>
+    <!-- 8 Mail Template -->
+    <h2 id="mailtemplate" style="margin:32px 0 12px;color:var(--brand-dark)">8. Mail Template Creation</h2>
+    <p>Mail templates in 1IM are HTML email definitions stored in the database. They support
+    <strong>token substitution</strong> using <code>%ColumnName%</code> placeholders that are
+    resolved against the object that triggered the notification.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Step-by-step: create a welcome email template</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In Designer: navigate to <strong>Base data → Notifications → Mail definitions</strong>.</li>
+      <li>Right-click → <strong>New</strong>. Enter name <code>CCC_WelcomeEmail</code>.</li>
+      <li>Set <strong>Subject</strong>: <code>Welcome to the organisation, %Firstname%!</code></li>
+      <li>In the <strong>Body</strong> tab, write HTML using <code>%ColumnName%</code> tokens:
+<div class="code-block" style="margin-top:8px"><span class="cmt">&lt;!-- Mail template body (HTML) --&gt;</span>
+&lt;<span class="kw">p</span>&gt;Dear <span class="fn">%Firstname% %Lastname%</span>,&lt;/<span class="kw">p</span>&gt;
+&lt;<span class="kw">p</span>&gt;Your account &lt;<span class="kw">strong</span>&gt;<span class="fn">%CentralAccount%</span>&lt;/<span class="kw">strong</span>&gt; has been created.&lt;/<span class="kw">p</span>&gt;
+&lt;<span class="kw">p</span>&gt;Please log in at: &lt;<span class="kw">a</span> href="https://portal.corp.com"&gt;IT Portal&lt;/<span class="kw">a</span>&gt;&lt;/<span class="kw">p</span>&gt;</div>
+      </li>
+      <li>Set <strong>Base table</strong> to <code>Person</code> — determines which columns are available.</li>
+      <li>Set <strong>Recipient</strong> to <code>%DefaultEmailAddress%</code>.</li>
+      <li>Save and compile. Test via right-click → <strong>Send test email</strong>.</li>
+    </ol>
+    <div class="code-block"><span class="cmt">-- ComponentCall step: trigger SendMail from a process chain</span>
+Component: <span class="fn">SendMail</span>
+Parameters:
+  MailTemplateUID = <span class="fn">"CCC_WelcomeEmail"</span>
+  ToAddress       = <span class="fn">Value("DefaultEmailAddress")</span>
+  CentralAccount  = <span class="fn">Value("CentralAccount")</span>
+  Firstname       = <span class="fn">Value("Firstname")</span></div>
+
+    <!-- 9 Schema Extension -->
+    <h2 id="schemaext" style="margin:32px 0 12px;color:var(--brand-dark)">9. Schema Extension — Adding a Custom Column</h2>
+    <p>1IM allows you to add custom columns to any table. These survive product upgrades because
+    they live in the <strong>custom layer</strong>.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Step-by-step: add a custom column to Person</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Navigate to <strong>Base data → Schema extensions → Person</strong>.</li>
+      <li>Right-click → <strong>Add column</strong>.</li>
+      <li>Set name: <code>CCC_BadgeNumber</code> (always prefix <code>CCC_</code>), type <code>String</code>, length 20.</li>
+      <li>Set display name "Badge Number", mandatory = No.</li>
+      <li>Save, compile, deploy. The column is physically added to the SQL table.</li>
+      <li>Reference in scripts: <code>Value("CCC_BadgeNumber")</code>.</li>
+    </ol>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Virtual columns (computed, not stored)</h3>
+    <div class="code-block"><span class="cmt">-- Virtual column script on Person: "CCC_FullName"</span>
+<span class="kw">Function</span> <span class="fn">Get_CCC_FullName</span>() <span class="kw">As String</span>
+    <span class="kw">Return</span> Value(<span class="fn">"Firstname"</span>).ToString().Trim() &amp; <span class="fn">" "</span> &amp; _
+           Value(<span class="fn">"Lastname"</span>).ToString().Trim()
+<span class="kw">End Function</span></div>
+    <div class="alert alert-info" style="margin-top:12px">
+      <span class="alert-icon">ℹ️</span>
+      <div>Add custom columns as <strong>NULL allowed</strong> (or with a default) on large tables.
+      A mandatory column with no default causes a table-level lock during ALTER TABLE on deploy.</div>
+    </div>
+
+    <!-- 10 API Objects -->
+    <h2 id="api" style="margin:32px 0 12px;color:var(--brand-dark)">10. Key API Objects</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Object</th><th>Purpose</th></tr></thead>
+      <thead><tr><th>Object / Method</th><th>Purpose</th><th>Example</th></tr></thead>
       <tbody>
-        <tr><td><code>Conn</code></td><td>Direct DB connection — logging, queries, utilities</td></tr>
-        <tr><td><code>Session</code></td><td>Current runtime session — source, current user, config</td></tr>
-        <tr><td><code>Value(col)</code></td><td>Get value of a column on the current object being processed</td></tr>
-        <tr><td><code>ISingleDbObject</code></td><td>A single database row — read/write its columns</td></tr>
-        <tr><td><code>IUnitOfWork</code></td><td>Transactional wrapper — batch updates and commit atomically</td></tr>
-        <tr><td><code>IEntityCollection</code></td><td>Query result set — enumerate multiple rows</td></tr>
+        <tr><td><code>Conn</code></td><td>DB connection — logging, queries, utilities</td><td><code>Conn.LogInfo("msg")</code></td></tr>
+        <tr><td><code>Session</code></td><td>Current runtime session — source, user, config</td><td><code>Session.Source()</code></td></tr>
+        <tr><td><code>Value(col)</code></td><td>Get value of column on the triggering object</td><td><code>Value("Lastname")</code></td></tr>
+        <tr><td><code>OldValue(col)</code></td><td>Value before last save (Update events)</td><td><code>OldValue("IsInActive")</code></td></tr>
+        <tr><td><code>ISingleDbObject</code></td><td>A single DB row — read/write its columns</td><td><code>obj.GetValue("Mail")</code></td></tr>
+        <tr><td><code>IUnitOfWork</code></td><td>Transactional wrapper — commit atomically</td><td><code>uow.Commit()</code></td></tr>
+        <tr><td><code>IEntityCollection</code></td><td>Query result set — enumerate multiple rows</td><td><code>For Each obj In coll</code></td></tr>
+        <tr><td><code>Conn.SqlQuery(sql)</code></td><td>Execute raw SQL, return DataTable</td><td><code>Conn.SqlQuery("SELECT ...")</code></td></tr>
+        <tr><td><code>Conn.GetConfigParm(key)</code></td><td>Read a system configuration parameter</td><td><code>Conn.GetConfigParm("SMTPServer")</code></td></tr>
       </tbody>
     </table></div>
 
     <!-- QUIZ -->
-    <h2 id="quiz6" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <h2 id="quiz6" style="margin:32px 0 12px;color:var(--brand-dark)">11. Quiz</h2>
     <div id="quizStep6"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -213,7 +478,15 @@ IDAM.renderQuiz('quizStep6', [
   { q: "Which API provides a transactional wrapper to batch multiple database updates atomically?",
     options: ["ISingleDbObject","IUnitOfWork","IEntityCollection","Conn"],
     answer: 1,
-    explanation: "IUnitOfWork batches multiple object changes into a single commit transaction — reducing round-trips and ensuring all-or-nothing saves." }
+    explanation: "IUnitOfWork batches multiple object changes into a single commit transaction — reducing round-trips and ensuring all-or-nothing saves." },
+  { q: "What is the correct naming convention for a custom column added via Designer schema extensions?",
+    options: ["Prefix with VI_ (e.g. VI_BadgeNumber)","Prefix with CCC_ (e.g. CCC_BadgeNumber)","No prefix required — just the column name","Prefix with CUSTOM_ (e.g. CUSTOM_BadgeNumber)"],
+    answer: 1,
+    explanation: "Customer customisations use the CCC_ prefix (Customer Configuration Container). VI_ is reserved for base product objects delivered by One Identity. Using CCC_ ensures your columns are not overwritten during upgrades." },
+  { q: "What does a ProcessCall step do in a 1IM process chain?",
+    options: ["Calls a registered Job Server component to write to a target system","Executes a raw SQL statement in the 1IM database","Spawns a child process chain as a sub-orchestration unit","Sends an email using a mail template"],
+    answer: 2,
+    explanation: "ProcessCall invokes another process chain as a child — enabling reuse of common logic (e.g. a shared notification sub-process) across multiple parent chains. Parameters are passed via named key-value pairs." }
 ]);
 document.getElementById('nextBtn6').addEventListener('click', function(e){
   e.preventDefault(); IDAM.saveProgress('step6',100);

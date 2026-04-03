@@ -57,9 +57,15 @@
     <div class="toc"><h4>Contents</h4><ol>
       <li><a href="#what">What is a Sync Project?</a></li>
       <li><a href="#connectors">Connector Types</a></li>
+      <li><a href="#ad-walkthrough">Step-by-Step: AD Sync Project</a></li>
       <li><a href="#mapping">Mapping Rules</a></li>
+      <li><a href="#scope">Scope &amp; Filter Configuration</a></li>
+      <li><a href="#multivalued">Multi-Valued Attributes</a></li>
+      <li><a href="#conflict">Conflict Resolution</a></li>
       <li><a href="#workflows">Sync Workflows</a></li>
       <li><a href="#provvsrecon">Provisioning vs Reconciliation</a></li>
+      <li><a href="#dprshell">DPRShell CLI &amp; Error Queue</a></li>
+      <li><a href="#hrconnector">HR Flat-File Connector</a></li>
       <li><a href="#quiz5">Quiz</a></li>
     </ol></div>
 
@@ -95,8 +101,108 @@
       </tbody>
     </table></div>
 
-    <!-- 3 Mapping -->
-    <h2 id="mapping" style="margin:32px 0 12px;color:var(--brand-dark)">3. Mapping Rules</h2>
+    <!-- 3 AD Walkthrough -->
+    <h2 id="ad-walkthrough" style="margin:32px 0 12px;color:var(--brand-dark)">3. Step-by-Step: Creating an AD Sync Project</h2>
+    <p>The following walkthrough creates a fully functional Active Directory synchronisation project from scratch inside the Synchronisation Editor.</p>
+
+    <div class="card" style="border-left:4px solid var(--brand-primary);margin-bottom:16px">
+      <h3 style="margin-bottom:8px">Prerequisites</h3>
+      <ul style="margin:0 0 0 20px;line-height:1.9">
+        <li>Synchronisation Editor installed on a workstation with network access to the Job Server</li>
+        <li>A dedicated AD service account with <strong>Read</strong> (and optionally <strong>Write</strong> for provisioning) rights on the target OU</li>
+        <li>LDAPS certificate (if using SSL) exported to a local .cer file</li>
+        <li>The target domain's Base DN — e.g. <code>OU=Users,DC=corp,DC=example,DC=com</code></li>
+        <li>1IM database connection (server, DB name, 1IM admin user)</li>
+      </ul>
+    </div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 1 — Open Synchronisation Editor and connect to the DB</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Launch <strong>Synchronisation Editor</strong> from the 1IM program group.</li>
+      <li>On the start screen click <strong>Connect to database</strong>.</li>
+      <li>Enter SQL Server name, database, and credentials → <strong>Connect</strong>.</li>
+      <li>On the project list click <strong>New project</strong>.</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 2 — Choose connector and configure connection</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>On the connector wizard page, select <strong>Active Directory connector</strong> → Next.</li>
+      <li>Enter:
+        <ul style="margin:4px 0 4px 20px">
+          <li><strong>Domain</strong>: <code>corp.example.com</code></li>
+          <li><strong>Domain controller</strong>: hostname or IP of a DC (leave blank to use DNS SRV)</li>
+          <li><strong>User name</strong>: <code>CORP\svc_1im_sync</code></li>
+          <li><strong>Password</strong>: stored in Crypto Service — never in plain text after save</li>
+          <li><strong>Use SSL</strong>: enabled; browse to the .cer file you exported</li>
+          <li><strong>Port</strong>: 636 (LDAPS) or 389 (LDAP)</li>
+        </ul>
+      </li>
+      <li>Click <strong>Test connection</strong>. A green checkmark confirms connectivity.</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 3 — Schema discovery</h3>
+    <p>After a successful test, click <strong>Next</strong>. The wizard performs an LDAP schema read and
+    auto-discovers all object classes and attributes the service account can see.
+    This populates the source-schema tree on the left side of the mapping editor.</p>
+    <div class="alert alert-info" style="margin-bottom:16px">
+      <span class="alert-icon">ℹ️</span>
+      <div>If schema discovery returns fewer attributes than expected, check service account ACLs.
+      AD hides some operational attributes (e.g. <code>msDS-ResultantPSO</code>) from accounts without
+      extended rights. Add the account to the <strong>Windows Authorization Access Group</strong>
+      or delegate <em>Read all properties</em> on the target OU.</div>
+    </div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 4 — Object type mapping</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In the <strong>Mapping</strong> tab, click <strong>Add object type mapping</strong>.</li>
+      <li>Select source object class <code>user</code> → map to 1IM table <code>ADSAccount</code>.</li>
+      <li>Set <strong>matching criterion</strong>: AD <code>sAMAccountName</code> ↔ 1IM <code>ADSAccount.SAMAccountName</code>.</li>
+      <li>Repeat for <code>group</code> → <code>ADSGroup</code> with <code>cn</code> matching.</li>
+      <li>Optionally map <code>organizationalUnit</code> → <code>ADSContainer</code>.</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 5 — Property mappings</h3>
+    <p>For each object type, expand the mapping and add individual attribute bindings.
+    Typical mandatory mappings for <code>user → ADSAccount</code>:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>AD Attribute</th><th>1IM Column</th><th>Direction</th><th>Transform</th></tr></thead>
+      <tbody>
+        <tr><td><code>sAMAccountName</code></td><td><code>SAMAccountName</code></td><td>Both</td><td>None (key field)</td></tr>
+        <tr><td><code>objectGUID</code></td><td><code>ObjectGUID</code></td><td>Target→1IM</td><td>GUID byte→string</td></tr>
+        <tr><td><code>givenName</code></td><td><code>Firstname</code></td><td>Target→1IM</td><td>Trim()</td></tr>
+        <tr><td><code>sn</code></td><td><code>Lastname</code></td><td>Target→1IM</td><td>Trim()</td></tr>
+        <tr><td><code>mail</code></td><td><code>Mail</code></td><td>Both</td><td>ToLower()</td></tr>
+        <tr><td><code>userAccountControl</code></td><td><code>AccountIsDisabled</code></td><td>Both</td><td>UAC bit 2 test</td></tr>
+        <tr><td><code>distinguishedName</code></td><td><code>DistinguishedName</code></td><td>Target→1IM</td><td>None (read-only)</td></tr>
+        <tr><td><code>memberOf</code></td><td><code>ADSAccountInADSGroup</code></td><td>Both</td><td>Multi-valued (see §6)</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 6 — Sync workflow configuration</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Switch to the <strong>Workflows</strong> tab.</li>
+      <li>Enable <strong>Full synchronization</strong> — check both <em>Import</em> (read from AD) and <em>Export</em> (write to AD) phases.</li>
+      <li>Enable <strong>Delta synchronization</strong> — uses <code>USNChanged</code> watermark for efficiency.</li>
+      <li>Enable <strong>Provisioning</strong> — triggered by the 1IM process engine when an account change is queued.</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Step 7 — Save, compile, and run first full sync</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Click <strong>Save</strong> — the project is written to the 1IM database.</li>
+      <li>In Manager: navigate to <strong>Active Directory → Synchronisation &amp; Configuration</strong>.</li>
+      <li>Right-click the new project → <strong>Execute full synchronization now</strong>.</li>
+      <li>Monitor progress in <strong>Synchronisation History</strong> (Manager) or query:<br/>
+          <code>SELECT * FROM DPRProjectionHistory ORDER BY XDateInserted DESC</code></li>
+    </ol>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>Run the first sync in <strong>Read-only / simulation mode</strong> first. Enable this in
+      the project's <em>Start configuration → Test run</em> tick-box. It imports objects but
+      writes nothing to AD, letting you validate mapping counts before making live changes.</div>
+    </div>
+
+    <!-- 4 Mapping -->
+    <h2 id="mapping" style="margin:32px 0 12px;color:var(--brand-dark)">4. Mapping Rules</h2>
     <p>Mapping has two levels:</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Level</th><th>Purpose</th><th>Example</th></tr></thead>
@@ -123,8 +229,136 @@
     <span class="kw">Return</span> value.Trim().ToUpper()
 <span class="kw">End Function</span></div>
 
-    <!-- 4 Workflows -->
-    <h2 id="workflows" style="margin:32px 0 12px;color:var(--brand-dark)">4. Sync Workflows</h2>
+    <!-- 5 Scope -->
+    <h2 id="scope" style="margin:32px 0 12px;color:var(--brand-dark)">5. Scope &amp; Filter Configuration</h2>
+    <p>By default a sync project reads every object the service account can see. Scope configuration
+    narrows the import to only the objects 1IM should manage.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Base DN — the root of the search</h3>
+    <p>Set the <strong>Base DN</strong> to the highest OU that contains all target objects.
+    Avoid using the domain root (<code>DC=corp,DC=example,DC=com</code>) unless every object in the
+    domain is managed by 1IM — a root-level LDAP search can return hundreds of thousands of objects
+    and severely impact DC performance during full syncs.</p>
+    <div class="code-block"><span class="cmt">-- Recommended: limit to managed users OU only</span>
+Base DN: <span class="fn">OU=ManagedUsers,DC=corp,DC=example,DC=com</span>
+
+<span class="cmt">-- Avoid: full domain root base DN on large domains</span>
+Base DN: <span class="kw">DC=corp,DC=example,DC=com</span>  <span class="cmt">← returns ALL objects, slow</span></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">LDAP filter — per object type</h3>
+    <p>Each object type mapping has its own <strong>LDAP filter</strong> applied during import.
+    Common patterns:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Scenario</th><th>LDAP Filter</th></tr></thead>
+      <tbody>
+        <tr><td>All enabled user accounts</td><td><code>(&amp;(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))</code></td></tr>
+        <tr><td>Exclude service accounts (prefix svc_)</td><td><code>(&amp;(objectClass=user)(!(sAMAccountName=svc_*)))</code></td></tr>
+        <tr><td>Only members of a specific group</td><td><code>(&amp;(objectClass=user)(memberOf=CN=1IM_Managed,OU=Groups,DC=corp,DC=example,DC=com))</code></td></tr>
+        <tr><td>Security groups only (not distribution)</td><td><code>(&amp;(objectClass=group)(groupType:1.2.840.113556.1.4.803:=2147483648))</code></td></tr>
+        <tr><td>All OUs except one</td><td><code>(&amp;(objectClass=organizationalUnit)(!(ou=ServiceAccounts)))</code></td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">1IM-side Where clause — post-import filter</h3>
+    <p>After objects are imported into the 1IM shadow tables (e.g. <code>ADSAccount</code>),
+    a <strong>1IM Where clause</strong> limits which objects participate in provisioning.
+    Example: only process accounts whose <code>ADSAccount.UID_Person IS NOT NULL</code>
+    (i.e. already linked to a Person record).</p>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>The LDAP filter controls what comes <em>in</em>; the 1IM Where clause controls
+      what gets <em>acted on</em>. Use both layers for performance and safety.</div>
+    </div>
+
+    <!-- 6 Multi-Valued -->
+    <h2 id="multivalued" style="margin:32px 0 12px;color:var(--brand-dark)">6. Multi-Valued Attributes</h2>
+    <p>Attributes like AD <code>memberOf</code>, <code>proxyAddresses</code>, and
+    <code>otherHomePhone</code> return multiple values. 1IM handles these via
+    <strong>virtual tables</strong> generated in the shadow schema.</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Attribute</th><th>Shadow Table</th><th>Column</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>memberOf</code></td><td><code>ADSAccountInADSGroup</code></td><td><code>UID_ADSGroup</code></td><td>Resolved to group UID via DN lookup</td></tr>
+        <tr><td><code>proxyAddresses</code></td><td><code>ADSAccountProxyAddress</code></td><td><code>ProxyAddress</code></td><td>Each value = one row; primary SMTP flagged separately</td></tr>
+        <tr><td><code>otherHomePhone</code></td><td><code>ADSAccountMultiValueAttribute</code></td><td><code>Value</code></td><td>Generic multi-value table used for unmapped attrs</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Mapping a multi-valued attribute</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In the object type mapping, right-click the attribute → <strong>Map to virtual list</strong>.</li>
+      <li>Specify the target virtual table and the column that will store each value.</li>
+      <li>Set <strong>merge strategy</strong>: <em>Replace all</em> (drop existing rows, insert new set)
+          vs <em>Additive</em> (only add missing, never delete).</li>
+      <li>For <code>memberOf</code>, enable <strong>DN resolution</strong> so the raw DN string
+          is resolved to a <code>UID_ADSGroup</code> foreign key automatically.</li>
+    </ol>
+    <div class="code-block"><span class="cmt">-- VB.Net transform: extract primary SMTP from proxyAddresses</span>
+<span class="kw">Function</span> <span class="fn">GetPrimarySMTP</span>(values <span class="kw">As</span> String()) <span class="kw">As</span> <span class="fn">String</span>
+    <span class="kw">For Each</span> v <span class="kw">As</span> <span class="fn">String</span> <span class="kw">In</span> values
+        <span class="kw">If</span> v.StartsWith(<span class="fn">"SMTP:"</span>) <span class="kw">Then</span>  <span class="cmt">-- uppercase SMTP = primary</span>
+            <span class="kw">Return</span> v.Substring(5)
+        <span class="kw">End If</span>
+    <span class="kw">Next</span>
+    <span class="kw">Return</span> <span class="fn">String</span>.Empty
+<span class="kw">End Function</span></div>
+
+    <!-- 7 Conflict -->
+    <h2 id="conflict" style="margin:32px 0 12px;color:var(--brand-dark)">7. Conflict Resolution</h2>
+    <p>A <strong>conflict</strong> occurs when both 1IM and the target system have changed the same
+    attribute since the last sync. Without a resolution rule, 1IM defaults to <em>1IM wins</em>
+    (last write from 1IM overwrites target).</p>
+
+    <div class="table-wrap"><table>
+      <thead><tr><th>Resolution Mode</th><th>Behaviour</th><th>Use When</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>1IM wins (default)</strong></td>
+          <td>1IM value always overrides target value</td>
+          <td>1IM is authoritative for this attribute (e.g. display name set by HR)</td>
+        </tr>
+        <tr>
+          <td><strong>Target wins</strong></td>
+          <td>Target value always overrides 1IM DB value</td>
+          <td>Target is authoritative (e.g. AD-managed extensionAttribute)</td>
+        </tr>
+        <tr>
+          <td><strong>Newer timestamp wins</strong></td>
+          <td>The more recently changed value is kept</td>
+          <td>Both sides are semi-authoritative; requires a reliable timestamp attribute</td>
+        </tr>
+        <tr>
+          <td><strong>Manual review</strong></td>
+          <td>Conflict written to <code>QBMVConflict</code> table for human resolution</td>
+          <td>Critical attributes (e.g. email alias) where automated overwrite is risky</td>
+        </tr>
+        <tr>
+          <td><strong>Script / custom</strong></td>
+          <td>VB.Net function receives both values and returns the winning one</td>
+          <td>Complex business rules (e.g. longer string wins, or prod value over test)</td>
+        </tr>
+      </tbody>
+    </table></div>
+
+    <div class="alert alert-warn" style="margin-top:16px">
+      <span class="alert-icon">⚠️</span>
+      <div><strong>Bidirectional sync caution</strong>: if the same attribute is mapped
+      <em>both</em> directions (Target→1IM for reconciliation AND 1IM→Target for provisioning),
+      a change on either side will trigger a write-back, potentially creating an infinite update loop.
+      Always set an explicit conflict winner or use a <em>change-detect</em> guard in the mapping
+      script that returns <code>Nothing</code> (no write) when the value is already equal.</div>
+    </div>
+    <div class="code-block"><span class="cmt">-- Conflict resolution script: 1IM wins unless target has a longer value</span>
+<span class="kw">Function</span> <span class="fn">ResolveConflict</span>(oneIMValue <span class="kw">As</span> <span class="fn">String</span>, targetValue <span class="kw">As</span> <span class="fn">String</span>) <span class="kw">As</span> <span class="fn">String</span>
+    <span class="kw">If</span> targetValue.Length &gt; oneIMValue.Length <span class="kw">Then</span>
+        <span class="kw">Return</span> targetValue   <span class="cmt">-- keep the richer value</span>
+    <span class="kw">End If</span>
+    <span class="kw">Return</span> oneIMValue
+<span class="kw">End Function</span></div>
+
+    <!-- 8 Workflows -->
+    <h2 id="workflows" style="margin:32px 0 12px;color:var(--brand-dark)">8. Sync Workflows</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Workflow Type</th><th>What It Does</th><th>When to Use</th></tr></thead>
       <tbody>
@@ -147,7 +381,7 @@
     </table></div>
 
     <!-- 5 Prov vs Recon -->
-    <h2 id="provvsrecon" style="margin:32px 0 12px;color:var(--brand-dark)">5. Provisioning vs Reconciliation</h2>
+    <h2 id="provvsrecon" style="margin:32px 0 12px;color:var(--brand-dark)">9. Provisioning vs Reconciliation</h2>
     <div class="grid-2" style="gap:16px;margin-top:12px">
       <div class="card" style="border-left:4px solid var(--brand-primary)">
         <h3>Provisioning (1IM → Target)</h3>
@@ -166,8 +400,119 @@
       can create update loops. Use <em>conflict resolution rules</em> and test in a non-prod environment first.</div>
     </div>
 
+    <!-- DPRShell -->
+    <h2 id="dprshell" style="margin:32px 0 12px;color:var(--brand-dark)">10. DPRShell CLI &amp; Error Queue</h2>
+    <p><strong>DPRShell.exe</strong> (Data Provisioning Runtime Shell) is the command-line interface for
+    running sync operations without the Synchronisation Editor GUI. It is installed alongside the Job Server
+    and is essential for scripted, scheduled, or CI/CD-triggered syncs.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Common DPRShell commands</h3>
+    <div class="code-block"><span class="cmt">-- Full synchronization of a named project</span>
+DPRShell.exe <span class="fn">FullSync</span> <span class="kw">/Conn</span>="Data Source=SQLSERVER;Initial Catalog=1IMDB;Integrated Security=SSPI" <span class="kw">/ProjectName</span>="AD Corp Sync"
+
+<span class="cmt">-- Delta synchronization</span>
+DPRShell.exe <span class="fn">DeltaSync</span> <span class="kw">/Conn</span>="..." <span class="kw">/ProjectName</span>="AD Corp Sync"
+
+<span class="cmt">-- Provisioning run (flush pending writes from 1IM to AD)</span>
+DPRShell.exe <span class="fn">Provision</span> <span class="kw">/Conn</span>="..." <span class="kw">/ProjectName</span>="AD Corp Sync"
+
+<span class="cmt">-- List all sync projects registered in the DB</span>
+DPRShell.exe <span class="fn">ListProjects</span> <span class="kw">/Conn</span>="..."
+
+<span class="cmt">-- Retry all objects in the error queue for a project</span>
+DPRShell.exe <span class="fn">RetryErrors</span> <span class="kw">/Conn</span>="..." <span class="kw">/ProjectName</span>="AD Corp Sync"</div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Sync Error Queue</h3>
+    <p>When an individual object fails to sync (e.g. a required AD attribute is missing, or a write
+    is rejected), 1IM writes it to the <strong>error queue</strong> rather than aborting the entire run.
+    The error queue is visible in:</p>
+    <ul style="margin:8px 0 16px 24px;line-height:2">
+      <li><strong>Synchronisation Editor</strong> → project → <em>Error log</em> tab</li>
+      <li><strong>Manager</strong> → Active Directory → Synchronisation History → select run → Errors</li>
+      <li><strong>Database table</strong>: <code>DPRProjectionDetail</code> WHERE <code>IsError = 1</code></li>
+    </ul>
+    <div class="code-block"><span class="cmt">-- SQL: view recent sync errors with object DN and message</span>
+<span class="kw">SELECT</span>
+    ph.DisplayName          <span class="kw">AS</span> Project,
+    ph.XDateInserted        <span class="kw">AS</span> RunStart,
+    pd.DisplayName          <span class="kw">AS</span> ObjectDN,
+    pd.ErrorMessage
+<span class="kw">FROM</span>   DPRProjectionDetail pd
+<span class="kw">JOIN</span>   DPRProjectionHistory ph <span class="kw">ON</span> ph.UID_DPRProjectionHistory = pd.UID_DPRProjectionHistory
+<span class="kw">WHERE</span>  pd.IsError = 1
+<span class="kw">ORDER BY</span> ph.XDateInserted <span class="kw">DESC</span></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Retry and resolution workflow</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>Identify the error: check <code>ErrorMessage</code> in <code>DPRProjectionDetail</code>.</li>
+      <li>Fix the root cause — e.g. add a missing required attribute to the AD object, or relax an LDAP
+          write permission on the OU.</li>
+      <li>Retry via DPRShell <code>RetryErrors</code> or click <strong>Retry failed objects</strong>
+          in the Synchronisation Editor error log.</li>
+      <li>Confirm the retry cleared by checking <code>DPRProjectionDetail.IsError</code> = 0
+          for the object on the new run.</li>
+    </ol>
+    <div class="alert alert-info">
+      <span class="alert-icon">ℹ️</span>
+      <div>Objects in the error queue are <strong>not</strong> retried automatically on the next
+      scheduled sync run. You must explicitly trigger a retry. Set up a weekly DPRShell RetryErrors
+      job via Windows Task Scheduler to prevent the queue growing silently.</div>
+    </div>
+
+    <!-- HR Flat-File Connector -->
+    <h2 id="hrconnector" style="margin:32px 0 12px;color:var(--brand-dark)">11. HR Flat-File Connector</h2>
+    <p>Many organisations use an HR system (SAP HCM, Workday, PeopleSoft) that cannot be connected
+    via a live API connector. In these cases a <strong>flat-file (CSV) connector</strong> reads
+    a scheduled export file and creates / updates Person records in 1IM.</p>
+
+    <h3 style="margin:16px 0 8px;font-size:1.05rem">Connector setup</h3>
+    <ol style="margin:0 0 16px 24px;line-height:2">
+      <li>In Synchronisation Editor → New project → select <strong>CSV / Flat-file connector</strong>.</li>
+      <li>Set <strong>File path</strong> to the UNC path where the HR export will be dropped
+          (e.g. <code>\\fileserver\hr_exports\employees.csv</code>).</li>
+      <li>Configure <strong>delimiter</strong> (comma or pipe), <strong>text qualifier</strong>
+          (<code>"</code>), and <strong>header row</strong> (yes/no).</li>
+      <li>Set <strong>encoding</strong> (UTF-8 strongly recommended to handle accented names).</li>
+      <li>Define object type: map to <code>Person</code> table with matching criterion
+          <code>EmployeeID</code> ↔ <code>Person.PersonalID</code>.</li>
+    </ol>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">Typical HR CSV column → 1IM mapping</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>CSV Column</th><th>1IM Table.Column</th><th>Direction</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>EmployeeID</td><td>Person.PersonalID</td><td>File→1IM</td><td>Match key — never overwrite</td></tr>
+        <tr><td>FirstName</td><td>Person.Firstname</td><td>File→1IM</td><td>Trim whitespace</td></tr>
+        <tr><td>LastName</td><td>Person.Lastname</td><td>File→1IM</td><td>Trim whitespace</td></tr>
+        <tr><td>Email</td><td>Person.DefaultEmailAddress</td><td>File→1IM</td><td>ToLower()</td></tr>
+        <tr><td>Department</td><td>Person.UID_Department</td><td>File→1IM</td><td>Resolved via Dept table lookup</td></tr>
+        <tr><td>StartDate</td><td>Person.EntryDate</td><td>File→1IM</td><td>Parse date format carefully</td></tr>
+        <tr><td>EndDate</td><td>Person.ExitDate</td><td>File→1IM</td><td>Blank = active; drives JML leaver</td></tr>
+        <tr><td>JobTitle</td><td>Person.Title</td><td>File→1IM</td><td>Free text; used in display name</td></tr>
+        <tr><td>Location</td><td>Person.UID_Locality</td><td>File→1IM</td><td>Lookup against Locality table</td></tr>
+        <tr><td>ManagerID</td><td>Person.UID_PersonHead</td><td>File→1IM</td><td>Self-join on PersonalID; resolve after main pass</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3 style="margin:20px 0 8px;font-size:1.05rem">File drop and scheduling</h3>
+    <ul style="margin:0 0 16px 24px;line-height:2">
+      <li>HR team delivers the CSV to the agreed UNC path nightly at 01:00.</li>
+      <li>A Windows Scheduled Task runs <code>DPRShell.exe FullSync /ProjectName="HR CSV Sync"</code> at 01:30.</li>
+      <li>After the sync completes, the JML scheduled task (<em>Maintenance of employees</em>) fires
+          at 02:00 to evaluate EntryDate/ExitDate and trigger joiner/leaver workflows.</li>
+      <li>Archive processed files by renaming to <code>employees_YYYYMMDD.csv.done</code> to prevent
+          reprocessing and to retain a 30-day audit trail.</li>
+    </ul>
+    <div class="alert alert-warn">
+      <span class="alert-icon">⚠️</span>
+      <div>If the HR file arrives late or is malformed, the sync will process an empty or partial dataset.
+      Guard against this with a <strong>minimum row count check</strong>: add a pre-sync VB.Net script
+      that counts lines in the file and aborts the project if the count is below a threshold
+      (e.g. &lt; 90% of yesterday's count), then alerts the operations team via email.</div>
+    </div>
+
     <!-- QUIZ -->
-    <h2 id="quiz5" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <h2 id="quiz5" style="margin:32px 0 12px;color:var(--brand-dark)">12. Quiz</h2>
     <div id="quizStep5"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -218,7 +563,15 @@ IDAM.renderQuiz('quizStep5', [
   { q: "What happens if the Base DN in the AD connector does not match the target OU?",
     options: ["The sync skips changed objects only","No objects are imported and the sync log shows an LDAP error","All users are deleted from 1IM","The Job Server crashes"],
     answer: 1,
-    explanation: "A wrong Base DN means the LDAP search returns no results. The sync completes with 0 objects and the sync log will show an LDAP scope or DN error." }
+    explanation: "A wrong Base DN means the LDAP search returns no results. The sync completes with 0 objects and the sync log will show an LDAP scope or DN error." },
+  { q: "How does the HR flat-file connector match CSV rows to existing Person records?",
+    options: ["By matching the CSV row number to Person.UID_Person","By matching a configured key column (e.g. EmployeeID) to Person.PersonalID","By matching the email address to ADSAccount.Mail","HR connectors always create new Person records; they never update existing ones"],
+    answer: 1,
+    explanation: "The flat-file connector uses object matching just like any other connector. The key column (typically EmployeeID) is mapped to Person.PersonalID to identify existing records and either update or insert." },
+  { q: "What is the correct conflict resolution strategy to prevent bidirectional sync loops on a shared attribute?",
+    options: ["Set direction to Target→1IM only and disable provisioning for that attribute","Enable Full Sync instead of Delta Sync","Set resolution to 'Manual review' so a human resolves each conflict","Increase the sync frequency to every 5 minutes"],
+    answer: 0,
+    explanation: "The safest way to prevent update loops is to limit the attribute direction to one-way (either reconciliation or provisioning, never both). If two-way is truly needed, add a change-detect guard script that returns Nothing when the value is already equal." }
 ]);
 document.getElementById('nextBtn5').addEventListener('click', function(e){
   e.preventDefault(); IDAM.saveProgress('step5',100);

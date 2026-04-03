@@ -33,46 +33,173 @@
     <thead><tr><th>Setting</th><th>Value / Guidance</th></tr></thead>
     <tbody>
       <tr><td>Connector type</td><td>Active Directory / LDAP</td></tr>
-      <tr><td>Base DN</td><td>OU=Users,DC=corp,DC=example,DC=com — must exactly match the target OU</td></tr>
-      <tr><td>Service account</td><td>Dedicated AD account with Read (and Write for provisioning) on the target OU</td></tr>
-      <tr><td>Schema classes</td><td>user, group — map to ADSAccount and ADSGroup in 1IM</td></tr>
-      <tr><td>Matching rule</td><td>SAMAccountName (1IM) ↔ sAMAccountName (AD) — unique per domain</td></tr>
-      <tr><td>Scope</td><td>Subtree to include all child OUs under the Base DN</td></tr>
+      <tr><td>Domain</td><td><code>corp.example.com</code> — FQDN of the AD domain</td></tr>
+      <tr><td>Domain controller</td><td>Hostname or IP of a preferred DC; leave blank for DNS SRV auto-discovery</td></tr>
+      <tr><td>Base DN</td><td><code>OU=Users,DC=corp,DC=example,DC=com</code> — must exactly match the target OU</td></tr>
+      <tr><td>Service account</td><td>Dedicated AD account: <code>CORP\svc_1im_sync</code> — see ACL breakdown below</td></tr>
+      <tr><td>SSL / LDAPS</td><td>Enable; port 636; browse to exported DC certificate (.cer file)</td></tr>
+      <tr><td>Schema classes</td><td><code>user</code> → <code>ADSAccount</code>; <code>group</code> → <code>ADSGroup</code>; <code>organizationalUnit</code> → <code>ADSContainer</code></td></tr>
+      <tr><td>Matching rule (users)</td><td><code>sAMAccountName</code> (AD) ↔ <code>ADSAccount.SAMAccountName</code> (1IM)</td></tr>
+      <tr><td>Matching rule (groups)</td><td><code>cn</code> (AD) ↔ <code>ADSGroup.cn</code> (1IM)</td></tr>
+      <tr><td>Search scope</td><td>Subtree — includes all child OUs under the Base DN</td></tr>
     </tbody>
   </table></div>
 
-  <h2>2 — Delta Sync vs Full Sync</h2>
-  <div class="grid-2" style="margin-bottom:28px">
-    <div class="card">
-      <h3>Delta Sync</h3>
-      <p>Uses the AD <code>USNChanged</code> attribute — only objects modified since the last sync are processed. Fast; suitable for every 15–30 minutes.</p>
-    </div>
-    <div class="card">
-      <h3>Full Sync</h3>
-      <p>Compares every object in the target OU against 1IM. Catches orphaned or missed objects. Run weekly or after a bulk AD change — never hourly.</p>
-    </div>
+  <h2>2 — Service Account ACL Breakdown</h2>
+  <p>The 1IM service account requires specific AD permissions on the target OU. Grant these using
+  <strong>Active Directory Users and Computers → Advanced Features → Delegate Control</strong>
+  or via PowerShell DSC:</p>
+  <div class="table-wrap" style="margin-bottom:20px"><table>
+    <thead><tr><th>Permission</th><th>Object Type</th><th>Required For</th></tr></thead>
+    <tbody>
+      <tr><td>Read all properties</td><td>User objects</td><td>Reconciliation (import)</td></tr>
+      <tr><td>Read all properties</td><td>Group objects</td><td>Group sync import</td></tr>
+      <tr><td>Create User objects</td><td>OU (this object and descendants)</td><td>Joiner provisioning</td></tr>
+      <tr><td>Delete User objects</td><td>OU (this object and descendants)</td><td>Leaver deprovisioning (soft-delete)</td></tr>
+      <tr><td>Write all properties</td><td>User objects</td><td>Mover / attribute changes</td></tr>
+      <tr><td>Reset Password</td><td>User objects</td><td>Password provisioning</td></tr>
+      <tr><td>Write Member</td><td>Group objects</td><td>Group membership management</td></tr>
+      <tr><td>Read permissions</td><td>All objects</td><td>Schema discovery</td></tr>
+    </tbody>
+  </table></div>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div>Add the service account to the <strong>Windows Authorization Access Group</strong>
+    (domain built-in) to read operational attributes like <code>tokenGroups</code>,
+    <code>msDS-ResultantPSO</code>, and <code>msDS-UserPasswordExpiryTimeComputed</code>.</div>
   </div>
 
-  <h2>3 — Common Troubleshooting</h2>
+  <h2>3 — Full Attribute Mapping Table</h2>
+  <div class="table-wrap" style="margin-bottom:28px"><table>
+    <thead><tr><th>AD Attribute</th><th>1IM Column</th><th>Direction</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>sAMAccountName</code></td><td><code>ADSAccount.SAMAccountName</code></td><td>Both</td><td>Match key — never overwrite once set</td></tr>
+      <tr><td><code>objectGUID</code></td><td><code>ADSAccount.ObjectGUID</code></td><td>AD→1IM</td><td>Read-only; used as secondary match key in multi-domain environments</td></tr>
+      <tr><td><code>givenName</code></td><td><code>ADSAccount.Firstname</code></td><td>AD→1IM</td><td>Trim(); HR is source of truth</td></tr>
+      <tr><td><code>sn</code></td><td><code>ADSAccount.Lastname</code></td><td>AD→1IM</td><td>Trim()</td></tr>
+      <tr><td><code>displayName</code></td><td><code>ADSAccount.DisplayName</code></td><td>1IM→AD</td><td>Computed from Firstname + Lastname</td></tr>
+      <tr><td><code>mail</code></td><td><code>ADSAccount.Mail</code></td><td>Both</td><td>ToLower()</td></tr>
+      <tr><td><code>userPrincipalName</code></td><td><code>ADSAccount.UserPrincipalName</code></td><td>1IM→AD</td><td>Constructed as SAM@domain</td></tr>
+      <tr><td><code>userAccountControl</code></td><td><code>ADSAccount.AccountIsDisabled</code></td><td>Both</td><td>Bit 2 (0x2) = disabled; script maps bit to bool</td></tr>
+      <tr><td><code>distinguishedName</code></td><td><code>ADSAccount.DistinguishedName</code></td><td>AD→1IM</td><td>Read-only; changes on OU move</td></tr>
+      <tr><td><code>memberOf</code></td><td><code>ADSAccountInADSGroup</code></td><td>Both</td><td>Multi-valued; DN resolved to UID_ADSGroup</td></tr>
+      <tr><td><code>pwdLastSet</code></td><td><code>ADSAccount.PasswordLastSet</code></td><td>AD→1IM</td><td>Read-only datetime; used for password expiry alerts</td></tr>
+      <tr><td><code>accountExpires</code></td><td><code>ADSAccount.AccountExpirationDate</code></td><td>1IM→AD</td><td>Set by leaver process; 0 = never expires</td></tr>
+      <tr><td><code>extensionAttribute1</code></td><td><code>ADSAccount.CustomProperty01</code></td><td>Both</td><td>Free-use; map to any custom 1IM attribute</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>4 — Delta Sync vs Full Sync</h2>
+  <p>The AD connector supports two import modes. Choose based on data volume and change frequency.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Mode</th><th>Mechanism</th><th>When to Use</th><th>Limitation</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Full Sync</strong></td><td>Re-reads every object under Base DN via LDAP page query</td><td>Initial load; weekly reconciliation; after DC failover</td><td>Slow on large directories (100k+ objects)</td></tr>
+      <tr><td><strong>Delta Sync</strong></td><td>Queries <code>uSNChanged &gt; lastHighUSN</code> stored in 1IM connector state</td><td>Scheduled frequent runs (every 15–60 min)</td><td>Only detects changes on queried DC; fails if DC is replaced</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>USNChanged mechanics:</strong> Every write to an AD object increments the domain-wide <code>uSNChanged</code> counter on the originating DC. 1IM stores the highest USN seen per connector run; the next delta query requests only objects with <code>uSNChanged &gt; stored_USN</code>. If you fail over to a different DC, USN numbers may be lower — reset stored USN to 0 and run a full sync to avoid missed changes.</p>
+  <div class="alert alert-info">
+    <span class="alert-icon">ℹ️</span>
+    <div>Schedule a <strong>Full Sync</strong> weekly (e.g., Sunday 01:00) and <strong>Delta Sync</strong> every 30 minutes via the Job Server scheduler. This balances accuracy with performance. The full sync also catches objects deleted via AD tools that bypass USNChanged tracking.</div>
+  </div>
+
+  <h2>5 — Password Sync / Writeback</h2>
+  <p>1IM can both <em>read</em> password metadata from AD and <em>write</em> new passwords to AD during provisioning or self-service reset.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Flow</th><th>Direction</th><th>Mechanism</th><th>Required Permission</th></tr></thead>
+    <tbody>
+      <tr><td>Initial provisioning</td><td>1IM → AD</td><td>Connector sets <code>unicodePwd</code> via LDAP Modify over LDAPS (port 636)</td><td>Reset Password on User objects; requires LDAPS — plaintext LDAP rejects password writes</td></tr>
+      <tr><td>Self-service reset</td><td>1IM → AD</td><td>Web Portal → Password Manager module → connector writeback</td><td>Same as above; Password Manager must be licensed</td></tr>
+      <tr><td>Expiry monitoring</td><td>AD → 1IM</td><td><code>pwdLastSet</code> + <code>msDS-UserPasswordExpiryTimeComputed</code> read each sync</td><td>Service account in Windows Authorization Access Group</td></tr>
+      <tr><td>Force change at next logon</td><td>1IM → AD</td><td>Set <code>pwdLastSet = 0</code> via attribute mapping</td><td>Write all properties on User objects</td></tr>
+    </tbody>
+  </table></div>
+  <div class="alert alert-warning">
+    <span class="alert-icon">⚠️</span>
+    <div><strong>LDAPS mandatory for password writeback.</strong> AD rejects <code>unicodePwd</code> changes over unencrypted LDAP (port 389). Verify SSL is enabled in connector settings and the DC certificate is trusted by the 1IM Job Server.</div>
+  </div>
+
+  <h2>6 — Multi-Domain / Forest Setup</h2>
+  <p>Large enterprises often have multiple AD domains (child domains, resource forests, or trusted external forests). Each domain requires its own 1IM connector instance.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Scenario</th><th>Approach</th><th>Key Setting</th></tr></thead>
+    <tbody>
+      <tr><td>Child domains (same forest)</td><td>One connector per child domain; use GC (port 3268) for cross-domain group resolution</td><td>Enable <em>Use Global Catalog</em> in connector; port 3268 (or 3269 for SSL)</td></tr>
+      <tr><td>Resource forest</td><td>Separate connector per forest; link accounts via <code>objectGUID</code> cross-reference table <code>ADSAccountGUIDMapping</code></td><td>Map <code>objectGUID</code> in both connectors; use 1IM cross-reference rule</td></tr>
+      <tr><td>Trusted external forest</td><td>Service account with explicit cross-forest trust; separate connector with its own Base DN</td><td>Service account UPN must be from the target forest</td></tr>
+      <tr><td>Account/Resource forest split</td><td>Accounts in Account forest; mailboxes/resources in Resource forest; link via <code>msExchMasterAccountSid</code></td><td>Both connectors active; custom mapping script joins on SID</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>objectGUID vs SAMAccountName matching:</strong> <code>sAMAccountName</code> is human-readable but can be renamed. <code>objectGUID</code> is immutable (survives renames and OU moves) and is the preferred secondary match key. In multi-domain environments configure <em>both</em>: primary match on SAMAccountName (unique within domain), secondary fallback on objectGUID for object continuity after renames.</p>
+
+  <h2>7 — AD Group Management</h2>
+  <p>1IM manages group membership via the <code>ADSAccountInADSGroup</code> junction table. The sync engine reconciles <code>memberOf</code> (user attribute) and <code>member</code> (group attribute) bidirectionally.</p>
+  <div class="table-wrap" style="margin-bottom:16px"><table>
+    <thead><tr><th>Group Type</th><th>1IM Object</th><th>Membership Source</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Security group (domain local)</td><td><code>ADSGroup</code></td><td>IT Shop assignment or Role assignment</td><td>Used for resource access; can span OUs</td></tr>
+      <tr><td>Security group (global)</td><td><code>ADSGroup</code></td><td>Same as above</td><td>Preferred for cross-domain membership in same forest</td></tr>
+      <tr><td>Distribution group</td><td><code>ADSGroup</code></td><td>HR attribute–based dynamic rule or static</td><td>Mail-enabled; do not use for access control</td></tr>
+      <tr><td>Universal group</td><td><code>ADSGroup</code></td><td>Multi-domain role assignments</td><td>Cached in GC; best for cross-domain resource access</td></tr>
+    </tbody>
+  </table></div>
+  <p>Provisioning adds/removes <code>member</code> attribute entries on the group object. Set <strong>Conflict Resolution → Override</strong> to ensure 1IM is authoritative; set to <strong>Merge</strong> if manual additions outside 1IM must be preserved.</p>
+
+  <h2>8 — Test Connectivity Checklist</h2>
+  <ol style="margin-bottom:20px;line-height:2">
+    <li>In Synchronisation Editor → <strong>Connector</strong> tab → click <strong>Test connection</strong>. A green tick confirms LDAP bind succeeds.</li>
+    <li>Run <strong>Schema discovery</strong> (right-click connector → <em>Refresh schema</em>). Confirm <code>user</code>, <code>group</code>, <code>organizationalUnit</code> appear under Schema classes.</li>
+    <li>Execute a manual <strong>Full Import</strong> (right-click → <em>Run</em> → <em>Full Import</em>). Check Sync Editor log for row count; confirm objects appear in Staging area.</li>
+    <li>Run <strong>Full Synchronization</strong> — this commits staging objects to 1IM database. Verify <code>DPRProjectionHistory</code> shows CountInserted &gt; 0.</li>
+    <li>Spot-check one user: query <code>SELECT * FROM ADSAccount WHERE SAMAccountName='testuser'</code> — confirm all mapped attributes populated.</li>
+    <li>Test provisioning: create a test Person in 1IM Manager → assign an Account Definition → confirm AD object created in target OU within one DBQueue cycle.</li>
+  </ol>
+
+  <h2>9 — Common Troubleshooting</h2>
   <div class="table-wrap" style="margin-bottom:28px"><table>
     <thead><tr><th>Symptom</th><th>Likely Cause</th><th>Fix</th></tr></thead>
     <tbody>
-      <tr><td>No objects imported</td><td>Base DN mismatch or service account lacks OU read rights</td><td>Verify DN in connector settings; grant Read on OU in AD</td></tr>
-      <tr><td>Delta sync misses changes</td><td>USNChanged not replicated or scope too narrow</td><td>Switch to Subtree scope; check DC replication health</td></tr>
-      <tr><td>Provisioning not writing to AD</td><td>Service account lacks Write permission</td><td>Grant Write (Create/Delete user objects) on the target OU</td></tr>
-      <tr><td>Sync run stuck in DBQueue</td><td>Job Server stopped or process step error</td><td>Check <code>SELECT * FROM JobQueueInfo WHERE State=2</code>; restart Job Server</td></tr>
+      <tr><td>No objects imported on Full Sync</td><td>Base DN mismatch or service account lacks OU Read rights</td><td>Copy DN from AD Users &amp; Computers → Properties → Attribute Editor; grant Read on OU</td></tr>
+      <tr><td>Delta sync misses changes</td><td>Queries different DC each run; USN not replicated yet</td><td>Pin connector to a specific DC hostname; check AD replication with <code>repadmin /showrepl</code></td></tr>
+      <tr><td>Password writeback fails</td><td>SSL not enabled or DC certificate untrusted</td><td>Enable LDAPS (port 636); import DC cert into Job Server trust store</td></tr>
+      <tr><td>Provisioning not writing to AD</td><td>Service account lacks Create/Write permission on target OU</td><td>Delegate Control in ADUC; grant Create/Delete User objects + Write all properties</td></tr>
+      <tr><td>Group membership not syncing</td><td>Conflict Resolution set to <em>No overwrite</em>; scope excludes group OU</td><td>Change to <em>Override</em>; extend Base DN or add second connector scope for group OU</td></tr>
+      <tr><td>Sync run stuck in DBQueue</td><td>Job Server stopped or process step error</td><td><code>SELECT * FROM JobQueueInfo WHERE TaskName LIKE '%AD%' AND State=2</code>; restart Job Server service</td></tr>
+      <tr><td>objectGUID conflict on rename</td><td>Old staging entry has different objectGUID than renamed object</td><td>Delete stale staging entry; re-run Full Import to re-match on SAMAccountName</td></tr>
+      <tr><td>Schema class not found after upgrade</td><td>Schema refresh not run post-upgrade</td><td>Right-click connector → <em>Refresh schema</em> → recompile connector project</td></tr>
     </tbody>
   </table></div>
 
-  <h2>4 — Useful Diagnostic Queries</h2>
+  <h2>10 — Diagnostic SQL Queries</h2>
   <div class="code-block">
-<span class="cmt">-- View last 10 AD sync runs</span>
-<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted
-<span class="kw">FROM</span> DPRProjectionHistory <span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
+<span class="cmt">-- Last 10 AD sync runs with row counts</span>
+<span class="kw">SELECT TOP</span> 10 StartTime, EndTime, CountInserted, CountUpdated, CountDeleted, CountErrors
+<span class="kw">FROM</span> DPRProjectionHistory
+<span class="kw">WHERE</span> UID_DPRConnector <span class="kw">IN</span> (<span class="kw">SELECT</span> UID_DPRConnector <span class="kw">FROM</span> DPRConnector <span class="kw">WHERE</span> ConnectorName <span class="kw">LIKE</span> <span class="str">'%AD%'</span>)
+<span class="kw">ORDER BY</span> StartTime <span class="kw">DESC</span>;
 
-<span class="cmt">-- Find AD accounts not linked to a Person</span>
-<span class="kw">SELECT</span> SAMAccountName, DistinguishedName
-<span class="kw">FROM</span> ADSAccount <span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL</span>;
+<span class="cmt">-- Objects with errors in last sync run</span>
+<span class="kw">SELECT</span> d.DisplayName, d.ErrorMessage, d.ErrorCode
+<span class="kw">FROM</span> DPRProjectionDetail d
+<span class="kw">JOIN</span> DPRProjectionHistory h <span class="kw">ON</span> d.UID_DPRProjectionHistory = h.UID_DPRProjectionHistory
+<span class="kw">WHERE</span> d.IsError = 1
+<span class="kw">AND</span> h.StartTime = (<span class="kw">SELECT MAX</span>(StartTime) <span class="kw">FROM</span> DPRProjectionHistory);
+
+<span class="cmt">-- AD accounts not linked to a Person (orphaned)</span>
+<span class="kw">SELECT</span> SAMAccountName, DistinguishedName, AccountIsDisabled
+<span class="kw">FROM</span> ADSAccount <span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL AND</span> AccountIsDisabled = 0;
+
+<span class="cmt">-- Group membership counts per AD group</span>
+<span class="kw">SELECT</span> g.cn, <span class="kw">COUNT</span>(m.UID_ADSAccount) <span class="kw">AS</span> MemberCount
+<span class="kw">FROM</span> ADSGroup g
+<span class="kw">LEFT JOIN</span> ADSAccountInADSGroup m <span class="kw">ON</span> g.UID_ADSGroup = m.UID_ADSGroup
+<span class="kw">GROUP BY</span> g.cn <span class="kw">ORDER BY</span> MemberCount <span class="kw">DESC</span>;
+
+<span class="cmt">-- Accounts with password expiring in next 7 days</span>
+<span class="kw">SELECT</span> SAMAccountName, PasswordLastSet, Mail
+<span class="kw">FROM</span> ADSAccount
+<span class="kw">WHERE</span> DATEADD(day, 90, PasswordLastSet) <span class="kw">BETWEEN</span> GETDATE() <span class="kw">AND</span> DATEADD(day, 7, GETDATE());
   </div>
 
   <div style="text-align:center;margin-top:36px">

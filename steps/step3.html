@@ -50,108 +50,320 @@
     <h1 style="font-size:2rem;color:var(--brand-dark);margin-bottom:8px">Step 03 — Data Model &amp; Schema Browser</h1>
     <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap">
       <span class="tag tag-green">Beginner</span>
-      <span class="tag tag-blue">~50 min</span>
+      <span class="tag tag-blue">~65 min</span>
       <span class="tag tag-purple">Schema Deep Dive</span>
     </div>
 
     <div class="toc"><h4>Contents</h4><ol>
       <li><a href="#person">The Person Table</a></li>
       <li><a href="#accounts">Account Tables</a></li>
+      <li><a href="#basetree">BaseTree — Roles &amp; Org</a></li>
+      <li><a href="#pwo">PersonWantsOrg (PWO)</a></li>
+      <li><a href="#accproduct">AccProduct — Service Items</a></li>
       <li><a href="#uns">Universal (UNS*) Tables</a></li>
-      <li><a href="#diagram">UID Relationship Diagram</a></li>
-      <li><a href="#browser">Using the Schema Browser</a></li>
+      <li><a href="#diagram">Full UID Relationship Diagram</a></li>
+      <li><a href="#schema-extensions">Schema Extensions</a></li>
+      <li><a href="#audit">Audit &amp; History Tables</a></li>
+      <li><a href="#browser">Schema Browser</a></li>
       <li><a href="#quiz3">Quiz</a></li>
     </ol></div>
 
     <!-- 1 Person -->
     <h2 id="person" style="margin:32px 0 12px;color:var(--brand-dark)">1. The Person Table</h2>
     <p>The <code>Person</code> table is the <strong>central identity object</strong> in 1IM.
-       Every employee, contractor, or service account identity is a row in this table.</p>
+       Every employee, contractor, or service account owner is a row in this table. All accounts
+       (AD, Azure AD, SAP, etc.) link back to Person via the <code>UID_Person</code> foreign key.</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td><code>UID_Person</code></td><td>GUID (PK)</td><td>Unique identifier — referenced by all linked accounts</td></tr>
-        <tr><td><code>FirstName</code></td><td>nvarchar</td><td>Legal first name</td></tr>
-        <tr><td><code>LastName</code></td><td>nvarchar</td><td>Legal last name</td></tr>
-        <tr><td><code>CentralAccount</code></td><td>nvarchar</td><td>Primary login name (often employee ID)</td></tr>
-        <tr><td><code>IsExternal</code></td><td>bit</td><td>1 = contractor / external identity</td></tr>
-        <tr><td><code>IsInActive</code></td><td>bit</td><td>1 = leaver / inactive</td></tr>
-        <tr><td><code>UID_Department</code></td><td>GUID (FK)</td><td>Links to Department org object</td></tr>
-        <tr><td><code>UID_PersonHead</code></td><td>GUID (FK)</td><td>Manager (self-referential FK)</td></tr>
-        <tr><td><code>EntryDate</code></td><td>datetime</td><td>Join date — triggers joiner process</td></tr>
-        <tr><td><code>ExitDate</code></td><td>datetime</td><td>Leave date — triggers leaver process</td></tr>
+        <tr><td><code>UID_Person</code></td><td>GUID (PK)</td><td>Unique identifier — referenced as FK by all linked accounts and role assignments</td></tr>
+        <tr><td><code>FirstName</code></td><td>nvarchar(50)</td><td>Legal first name</td></tr>
+        <tr><td><code>LastName</code></td><td>nvarchar(50)</td><td>Legal last name — used in provisioning display names</td></tr>
+        <tr><td><code>CentralAccount</code></td><td>nvarchar(100)</td><td>Primary login/username seed — used to derive sAMAccountName, UPN, etc. in account provisioning rules</td></tr>
+        <tr><td><code>PersonnelNumber</code></td><td>nvarchar(50)</td><td>HR employee number — used to correlate with HR system records</td></tr>
+        <tr><td><code>IsExternal</code></td><td>bit</td><td>1 = contractor / external identity — may trigger different lifecycle rules</td></tr>
+        <tr><td><code>IsInActive</code></td><td>bit</td><td>1 = leaver / inactive — triggers account disable/delete processes</td></tr>
+        <tr><td><code>UID_Department</code></td><td>GUID (FK)</td><td>Links to Department org object — drives birthright access assignment</td></tr>
+        <tr><td><code>UID_ProfitCenter</code></td><td>GUID (FK)</td><td>Links to ProfitCenter — used in SoD risk scoping and reporting</td></tr>
+        <tr><td><code>UID_Locality</code></td><td>GUID (FK)</td><td>Links to Locality (location) — used for site-specific access rules</td></tr>
+        <tr><td><code>UID_PersonHead</code></td><td>GUID (FK, self-ref)</td><td>Manager's Person UID — used in approval workflows and org chart</td></tr>
+        <tr><td><code>EntryDate</code></td><td>datetime</td><td>Join date — triggers Joiner process when date = today</td></tr>
+        <tr><td><code>ExitDate</code></td><td>datetime</td><td>Leave date — triggers Leaver process and account disablement/deletion</td></tr>
+        <tr><td><code>DefaultEmailAddress</code></td><td>nvarchar(255)</td><td>Primary email — used in notification workflows and report delivery</td></tr>
+        <tr><td><code>XObjectKey</code></td><td>nvarchar</td><td>Polymorphic object reference string in format <code>&lt;Key&gt;&lt;T N='Person'/&gt;&lt;P N='UID_Person'&gt;{GUID}&lt;/P&gt;&lt;/Key&gt;</code></td></tr>
       </tbody>
     </table></div>
 
+    <h3 style="margin:20px 0 8px">Querying Person — Common SQL Patterns</h3>
+    <div class="code-block"><span class="cmt">-- Find all active persons in a specific department</span>
+<span class="kw">SELECT</span> p.LastName, p.FirstName, p.CentralAccount, p.DefaultEmailAddress
+<span class="kw">FROM</span> Person p
+<span class="kw">JOIN</span> Department d <span class="kw">ON</span> p.UID_Department = d.UID_Department
+<span class="kw">WHERE</span> p.IsInActive = 0
+  <span class="kw">AND</span> d.DepartmentName <span class="kw">LIKE</span> <span class="str">'%Finance%'</span>
+<span class="kw">ORDER BY</span> p.LastName;
+
+<span class="cmt">-- Find persons whose exit date has passed but accounts are still enabled</span>
+<span class="kw">SELECT</span> p.LastName, p.FirstName, p.ExitDate, a.SAMAccountName, a.IsDisabled
+<span class="kw">FROM</span> Person p
+<span class="kw">JOIN</span> ADSAccount a <span class="kw">ON</span> a.UID_Person = p.UID_Person
+<span class="kw">WHERE</span> p.ExitDate &lt; <span class="kw">GETDATE</span>()
+  <span class="kw">AND</span> a.IsDisabled = 0;
+
+<span class="cmt">-- Count identities by department</span>
+<span class="kw">SELECT</span> d.DepartmentName, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> PersonCount
+<span class="kw">FROM</span> Person p
+<span class="kw">JOIN</span> Department d <span class="kw">ON</span> p.UID_Department = d.UID_Department
+<span class="kw">WHERE</span> p.IsInActive = 0
+<span class="kw">GROUP BY</span> d.DepartmentName
+<span class="kw">ORDER BY</span> PersonCount <span class="kw">DESC</span>;</div>
+
     <!-- 2 Accounts -->
     <h2 id="accounts" style="margin:32px 0 12px;color:var(--brand-dark)">2. Account Tables</h2>
-    <p>Target system accounts are stored in separate tables, each with a FK back to <code>Person</code>:</p>
+    <p>Each target system has a dedicated account table. Every account table has a <code>UID_Person</code>
+       FK column. When populated, 1IM manages the account lifecycle based on the linked Person's status.
+       Accounts without a <code>UID_Person</code> value are called <strong>orphaned accounts</strong> — a key
+       finding in attestation campaigns.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Table</th><th>Target System</th><th>Key Columns</th></tr></thead>
+      <thead><tr><th>Table</th><th>Target System</th><th>Key Columns</th><th>Linked Via</th></tr></thead>
       <tbody>
-        <tr><td><code>ADSAccount</code></td><td>Active Directory</td><td>SAMAccountName, IsDisabled, UID_ADSContainer</td></tr>
-        <tr><td><code>AADUser</code></td><td>Azure AD / Entra ID</td><td>UserPrincipalName, IsLicensed, UID_AADOrganization</td></tr>
-        <tr><td><code>SAPUser</code></td><td>SAP R/3 / S4</td><td>Bname (username), Client, UID_SAPMandant</td></tr>
-        <tr><td><code>EXOMailbox</code></td><td>Exchange Online</td><td>PrimarySmtpAddress, MailboxType</td></tr>
-        <tr><td><code>UNSAccountB</code></td><td>Generic / Custom</td><td>AccountName, UID_UNSRootB (connector root)</td></tr>
+        <tr><td><code>ADSAccount</code></td><td>Active Directory (on-prem)</td><td>SAMAccountName, DistinguishedName, IsDisabled, UID_ADSDomain</td><td>UID_Person</td></tr>
+        <tr><td><code>AADUser</code></td><td>Azure AD / Entra ID</td><td>UserPrincipalName, IsLicensed, OnPremisesImmutableId, UID_AADOrganization</td><td>UID_Person</td></tr>
+        <tr><td><code>SAPUser</code></td><td>SAP ECC / S/4HANA</td><td>Bname (login), Client, UID_SAPMandant (system)</td><td>UID_Person</td></tr>
+        <tr><td><code>EXOMailbox</code></td><td>Exchange Online</td><td>PrimarySmtpAddress, MailboxType (UserMailbox/SharedMailbox)</td><td>UID_Person</td></tr>
+        <tr><td><code>UNSAccountB</code></td><td>Generic / Custom (UNS)</td><td>AccountName, UID_UNSRootB (connector root), IsDisabled</td><td>UID_Person</td></tr>
       </tbody>
     </table></div>
     <div class="alert alert-warn">
       <span class="alert-icon">⚠️</span>
-      <div>All account tables share a common pattern: they have a <code>UID_Person</code> foreign key.
-      When this FK is populated, 1IM treats the account as <strong>linked</strong> and manages its lifecycle
-      based on the person's status.</div>
+      <div>All account tables share a common pattern: <code>UID_Person</code> FK links to the identity owner.
+      When this FK is NULL, the account is <strong>orphaned</strong> — it exists in the target system but
+      has no known owner in 1IM. Regular orphan attestation campaigns are a compliance best practice.</div>
     </div>
 
-    <!-- 3 UNS -->
-    <h2 id="uns" style="margin:32px 0 12px;color:var(--brand-dark)">3. Universal (UNS*) Tables</h2>
-    <p>For custom or unsupported target systems, 1IM provides generic <strong>Universal Namespace (UNS)</strong> tables:</p>
+    <!-- 3 BaseTree -->
+    <h2 id="basetree" style="margin:32px 0 12px;color:var(--brand-dark)">3. BaseTree — Roles &amp; Org Nodes</h2>
+    <p>The <code>BaseTree</code> table is a <strong>polymorphic role and org hierarchy table</strong>.
+       Business Roles, Application Roles, IT Shop nodes, System Roles, and organisational units all
+       live here, distinguished by the <code>ObjectType</code> discriminator column.</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>Table</th><th>Represents</th></tr></thead>
+      <thead><tr><th>Column</th><th>Type</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td><code>UNSRootB</code></td><td>Connector root / target system definition</td></tr>
-        <tr><td><code>UNSContainerB</code></td><td>OU / container / group in the target</td></tr>
-        <tr><td><code>UNSAccountB</code></td><td>User account in the target</td></tr>
-        <tr><td><code>UNSGroupB</code></td><td>Group / role / entitlement in the target</td></tr>
-        <tr><td><code>UNSAccountInUNSGroup</code></td><td>Account ↔ group membership</td></tr>
+        <tr><td><code>UID_Org</code></td><td>GUID (PK)</td><td>Primary key — referenced as FK by role assignments</td></tr>
+        <tr><td><code>Ident_Org</code></td><td>nvarchar</td><td>Display name / identifier of the role or org node</td></tr>
+        <tr><td><code>ObjectType</code></td><td>nvarchar</td><td>Discriminator: <code>OrgRole</code>=Business Role, <code>ITShopOrg</code>=IT Shop node, <code>ESet</code>=System Role, <code>Department</code>, <code>ProfitCenter</code></td></tr>
+        <tr><td><code>UID_OrgParent</code></td><td>GUID (FK, self-ref)</td><td>Parent node — builds hierarchy tree</td></tr>
+        <tr><td><code>IsInActive</code></td><td>bit</td><td>1 = role is deactivated</td></tr>
+      </tbody>
+    </table></div>
+    <h3 style="margin:20px 0 8px">PersonInBaseTree — Assignment Junction Table</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>UID_Person</code></td><td>FK to Person — who has the role</td></tr>
+        <tr><td><code>UID_Org</code></td><td>FK to BaseTree — which role is assigned</td></tr>
+        <tr><td><code>XIsInEffect</code></td><td>1 = assignment is active and entitlements provisioned</td></tr>
+        <tr><td><code>XDateFrom / XDateTo</code></td><td>Optional start/end dates for time-limited assignments</td></tr>
+        <tr><td><code>XOrigin</code></td><td>Bit flags: 1=direct, 2=dynamic, 4=IT Shop, 8=inherited</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- Find all active role assignments for a person</span>
+<span class="kw">SELECT</span> p.CentralAccount, b.Ident_Org, b.ObjectType, pib.XIsInEffect, pib.XDateTo
+<span class="kw">FROM</span> PersonInBaseTree pib
+<span class="kw">JOIN</span> Person p <span class="kw">ON</span> pib.UID_Person = p.UID_Person
+<span class="kw">JOIN</span> BaseTree b <span class="kw">ON</span> pib.UID_Org = b.UID_Org
+<span class="kw">WHERE</span> p.CentralAccount = <span class="str">'jsmith'</span> <span class="kw">AND</span> pib.XIsInEffect = 1;</div>
+
+    <!-- 4 PWO -->
+    <h2 id="pwo" style="margin:32px 0 12px;color:var(--brand-dark)">4. PersonWantsOrg (PWO) — IT Shop Requests</h2>
+    <p>The <code>PersonWantsOrg</code> (PWO) table stores every IT Shop access request. A row is
+       created when a user requests access; the approval workflow updates the <code>OrderState</code> column.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>UID_PersonWantsOrg</code></td><td>Unique request GUID</td></tr>
+        <tr><td><code>UID_Person</code></td><td>Who made the request</td></tr>
+        <tr><td><code>UID_AccProduct</code></td><td>The service catalogue item requested</td></tr>
+        <tr><td><code>OrderState</code></td><td>0=Requested, 1=Approved, 2=Assigned, 3=Denied, 4=Unsubscribe Requested, 5=Revoked, 6=Expired</td></tr>
+        <tr><td><code>ValidUntil</code></td><td>Access expiry date (NULL = permanent)</td></tr>
+        <tr><td><code>OrderReason</code></td><td>Justification entered by requester</td></tr>
       </tbody>
     </table></div>
 
-    <!-- 4 Diagram -->
-    <h2 id="diagram" style="margin:32px 0 12px;color:var(--brand-dark)">4. UID Relationship Diagram</h2>
-    <div class="code-block"><span class="cmt">-- Core identity relationship (simplified)</span>
+    <!-- 5 AccProduct -->
+    <h2 id="accproduct" style="margin:32px 0 12px;color:var(--brand-dark)">5. AccProduct — Service Catalogue Items</h2>
+    <p><code>AccProduct</code> stores the IT Shop service items — the products visible in the Web Portal
+       catalogue. Each is linked to a BaseTree role that gets assigned on approval.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Column</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>UID_AccProduct</code></td><td>PK — referenced by PersonWantsOrg</td></tr>
+        <tr><td><code>DisplayName</code></td><td>User-visible name in the catalogue</td></tr>
+        <tr><td><code>UID_OrgProduct</code></td><td>FK to BaseTree — which role is assigned on approval</td></tr>
+        <tr><td><code>MaxValidDays</code></td><td>Max access duration days (0 = permanent)</td></tr>
+        <tr><td><code>IsValidForRequest</code></td><td>1 = orderable in catalogue</td></tr>
+      </tbody>
+    </table></div>
 
-  ┌────────────┐     1:N     ┌──────────────┐
-  │   Person   │ ──────────► │  ADSAccount  │
-  │UID_Person  │             │UID_Person(FK)│
-  └─────┬──────┘             └──────────────┘
-        │ 1:N
-        ▼
-  ┌────────────┐     1:N     ┌──────────────┐
-  │ Department │ ──────────► │   Person     │
-  │UID_Dept(PK)│             │UID_Dept (FK) │
-  └────────────┘             └──────────────┘
+    <!-- 6 UNS Tables -->
+    <h2 id="uns" style="margin:32px 0 12px;color:var(--brand-dark)">6. Universal (UNS*) Tables</h2>
+    <p>For custom or unsupported target systems, 1IM provides the <strong>Universal Namespace</strong>
+       table family. The <code>B</code> suffix is the standard tier for custom connectors:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Table</th><th>Represents</th><th>Key Columns</th></tr></thead>
+      <tbody>
+        <tr><td><code>UNSRootB</code></td><td>Connector root / target system</td><td>UID_UNSRootB, DisplayName, ConnectorType</td></tr>
+        <tr><td><code>UNSContainerB</code></td><td>OU / container in target</td><td>UID_UNSContainerB, UID_UNSRootB, DisplayName</td></tr>
+        <tr><td><code>UNSAccountB</code></td><td>User account in generic target</td><td>UID_UNSAccountB, UID_Person, AccountName, IsDisabled</td></tr>
+        <tr><td><code>UNSGroupB</code></td><td>Group / entitlement in target</td><td>UID_UNSGroupB, DisplayName, UID_UNSRootB</td></tr>
+        <tr><td><code>UNSAccountInUNSGroup</code></td><td>Account ↔ group membership</td><td>UID_UNSAccountB, UID_UNSGroupB</td></tr>
+      </tbody>
+    </table></div>
 
-  ┌────────────┐     1:N     ┌──────────────┐
-  │ UNSRootB   │ ──────────► │ UNSAccountB  │
-  │(connector) │             │UID_UNSRootB  │
-  └────────────┘             └──────────────┘</div>
+    <!-- 7 Diagram -->
+    <h2 id="diagram" style="margin:32px 0 12px;color:var(--brand-dark)">7. Full UID Relationship Diagram</h2>
+    <div class="code-block"><span class="cmt">-- Core data model relationships</span>
 
-    <!-- 5 Schema Browser -->
-    <h2 id="browser" style="margin:32px 0 12px;color:var(--brand-dark)">5. Using the Schema Browser</h2>
-    <p>The <strong>online 1IM Schema Browser</strong> lets you explore every table, column, and relationship
-       without installing 1IM:</p>
-    <a href="https://iq.quest.com/one-identity-manager-schema-browser" target="_blank"
-       class="btn btn-outline" style="margin-bottom:16px">Open Schema Browser ↗</a>
-    <div class="alert alert-success">
-      <span class="alert-icon">✅</span>
-      <div>In Designer, use <strong>Edit → Schema browser</strong> to browse live schema including custom columns
-      you have added. The <code>DialogTable</code> and <code>DialogColumn</code> meta-tables describe all
-      schema objects dynamically.</div>
+  ┌─────────────────────────────────────┐
+  │               Person                 │
+  │  UID_Person (PK)                     │
+  │  CentralAccount, FirstName, LastName │
+  │  UID_Department (FK) ────────────────┼──► Department (BaseTree)
+  │  UID_PersonHead (FK, self-ref) ──────┼──► Person (manager)
+  │  EntryDate, ExitDate, IsInActive     │
+  └───────────────────┬─────────────────┘
+                      │ UID_Person FK (1:N)
+        ┌─────────────┼────────────┬──────────────┐
+        ▼             ▼            ▼              ▼
+   ADSAccount     AADUser       SAPUser      UNSAccountB
+
+  ┌──────────────┐  via PersonInBaseTree  ┌───────────────┐
+  │   BaseTree    │◄──────────────────────│     Person     │
+  │  UID_Org (PK) │  UID_Person+UID_Org   └───────────────┘
+  │  ObjectType   │  XIsInEffect, XOrigin
+  │  Ident_Org    │
+  └───────┬───────┘
+          │ via AccProduct.UID_OrgProduct
+          ▼
+  ┌──────────────┐      ┌──────────────────┐
+  │  AccProduct   │ 1:N  │  PersonWantsOrg   │
+  │ (Service Item)│◄─────│  (IT Shop Request)│
+  └──────────────┘      └──────────────────┘</div>
+
+    <!-- 8 Schema Extensions -->
+    <h2 id="schema-extensions" style="margin:32px 0 12px;color:var(--brand-dark)">8. Schema Extensions — Adding Custom Columns</h2>
+    <p>One of 1IM's most powerful features is the ability to extend the database schema with custom columns
+       without modifying base product code. Custom schema lives in a separate <strong>custom layer</strong>
+       that survives product upgrades.</p>
+
+    <h3 style="margin:20px 0 8px">How to Add a Custom Column (Designer)</h3>
+    <div class="step-track">
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Open Designer and navigate to the table</h3>
+          <p>Designer → <em>One Identity Manager schema</em> → expand <em>Table definitions</em>
+             → find <code>Person</code> (or whichever table you're extending)</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Add the custom column</h3>
+          <p>Right-click the table → <em>New column</em>. Set:
+          <br>• Column name: must start with <code>Custom_</code> or use a reserved custom prefix (e.g., <code>CCC_BadgeNumber</code>)
+          <br>• Data type: nvarchar, int, datetime, bit, etc.
+          <br>• Length (for nvarchar)
+          <br>• Display name (shown in Manager UI)
+          <br>• Enable <em>Visible in Manager</em> checkbox</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Compile the schema</h3>
+          <p>Database → <em>Compile</em> → select the modified table → click <em>Compile</em>.
+             This generates the SQL ALTER TABLE statement and updates DialogTable/DialogColumn metadata.</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num"></div>
+        <div class="step-body"><h3>Add to UI forms (optional)</h3>
+          <p>Designer → <em>User interface</em> → find the Person overview form → drag the new column
+             onto the form layout. Compile again. Users will now see the field in Manager.</p></div>
+      </div>
     </div>
 
+    <h3 style="margin:20px 0 8px">XObjectKey — Polymorphic Object References</h3>
+    <p>Every 1IM table has an <code>XObjectKey</code> virtual column that uniquely identifies any object
+       across all tables using a standard XML format. This is used in process chains, reports, and APIs
+       when a reference to "any object type" is needed:</p>
+    <div class="code-block"><span class="cmt">-- XObjectKey format for a Person record</span>
+<span class="str">&lt;Key&gt;&lt;T N='Person'/&gt;&lt;P N='UID_Person'&gt;{GUID}&lt;/P&gt;&lt;/Key&gt;</span>
+
+<span class="cmt">-- XObjectKey for an IT Shop request (PersonWantsOrg)</span>
+<span class="str">&lt;Key&gt;&lt;T N='PersonWantsOrg'/&gt;&lt;P N='UID_PersonWantsOrg'&gt;{GUID}&lt;/P&gt;&lt;/Key&gt;</span>
+
+<span class="cmt">-- In VB.Net: get the XObjectKey of the current object</span>
+<span class="kw">Dim</span> xKey <span class="kw">As String</span> = Value(<span class="str">"XObjectKey"</span>)
+
+<span class="cmt">-- In VB.Net: load any object by its XObjectKey</span>
+<span class="kw">Dim</span> obj <span class="kw">As</span> ISingleDbObject = Session.Source().GetSingleObject(xKey)</div>
+
+    <!-- 9 Audit Tables -->
+    <h2 id="audit" style="margin:32px 0 12px;color:var(--brand-dark)">9. Audit &amp; History Tables</h2>
+    <p>1IM maintains a full audit trail of all object changes. History is stored in per-object history
+       tables and in a central audit log. This data is the basis for compliance reports and forensic investigation.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Table / View</th><th>Purpose</th><th>Key Columns</th></tr></thead>
+      <tbody>
+        <tr><td><code>QBMHistoryLog</code></td><td>Detailed change log for all DBQueue-processed changes</td><td>UID_Task, ObjectType, XObjectKey, ChangeType (Insert/Update/Delete), UserName, ChangeTime</td></tr>
+        <tr><td><code>PersonHistory</code></td><td>Snapshot history of Person record changes</td><td>UID_PersonHistory, UID_Person, ChangeTime, ChangeType, all Person columns at change time</td></tr>
+        <tr><td><code>ADSAccountHistory</code></td><td>Snapshot history of AD account changes</td><td>Same pattern as PersonHistory for ADSAccount columns</td></tr>
+        <tr><td><code>AttestationHistory</code></td><td>Audit trail of all attestation decisions</td><td>UID_AttestationCase, Attestor, Decision, DecisionDate, Justification</td></tr>
+        <tr><td><code>PWOHistory</code></td><td>History of IT Shop request state transitions</td><td>UID_PWO, OldState, NewState, ChangeTime, ChangedBy</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- Find all changes to a specific person in the last 30 days</span>
+<span class="kw">SELECT</span> h.ChangeTime, h.ChangeType, h.UserName, h.ColumnName, h.OldValue, h.NewValue
+<span class="kw">FROM</span> QBMHistoryLog h
+<span class="kw">WHERE</span> h.ObjectType = <span class="str">'Person'</span>
+  <span class="kw">AND</span> h.XObjectKey <span class="kw">LIKE</span> <span class="str">'%{PERSON-GUID}%'</span>
+  <span class="kw">AND</span> h.ChangeTime &gt; <span class="kw">DATEADD</span>(day, -30, <span class="kw">GETDATE</span>())
+<span class="kw">ORDER BY</span> h.ChangeTime <span class="kw">DESC</span>;</div>
+
+    <!-- 10 Schema Browser -->
+    <h2 id="browser" style="margin:32px 0 12px;color:var(--brand-dark)">10. Using the Schema Browser</h2>
+    <p>The 1IM Schema Browser is an essential tool for understanding the data model. Use it to find
+       table names, column names, data types, and foreign key relationships before writing SQL queries
+       or VB.Net scripts.</p>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <h4>Online Schema Browser</h4>
+        <p>Explore the full schema without installing 1IM. Covers all standard tables and columns.</p>
+        <a href="https://iq.quest.com/one-identity-manager-schema-browser" target="_blank"
+           class="btn btn-outline" style="margin-top:8px">Open Online Browser ↗</a>
+      </div>
+      <div class="card">
+        <h4>Designer Schema Browser</h4>
+        <p>In Designer: <em>Edit → Schema browser</em>. Shows live schema including custom columns
+           you have added, virtual columns, and FK relationships. Essential for custom development.</p>
+      </div>
+    </div>
+
+    <h3 style="margin:20px 0 8px">DialogTable and DialogColumn — Meta-Schema</h3>
+    <p>1IM stores its own schema description in two meta-tables. Understanding these is essential
+       for advanced scripting and dynamic form generation:</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Meta-Table</th><th>Purpose</th><th>Key Columns</th></tr></thead>
+      <tbody>
+        <tr><td><code>DialogTable</code></td><td>Registry of all tables in the 1IM schema</td><td>TableName, DisplayName, PrimaryKey, IsHistoryTable, IsAuditTable</td></tr>
+        <tr><td><code>DialogColumn</code></td><td>Registry of all columns in all tables</td><td>TableName, ColumnName, DataType, MaxLength, IsFK, FKTableName, DisplayName, IsCustom</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-block"><span class="cmt">-- List all custom columns added to the Person table</span>
+<span class="kw">SELECT</span> ColumnName, DataType, MaxLength, DisplayName
+<span class="kw">FROM</span> DialogColumn
+<span class="kw">WHERE</span> TableName = <span class="str">'Person'</span>
+  <span class="kw">AND</span> IsCustom = 1;</div>
+
     <!-- QUIZ -->
-    <h2 id="quiz3" style="margin:32px 0 12px;color:var(--brand-dark)">6. Quiz</h2>
+    <h2 id="quiz3" style="margin:32px 0 12px;color:var(--brand-dark)">11. Quiz</h2>
     <div id="quizStep3"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:40px;flex-wrap:wrap;gap:12px">
@@ -178,34 +390,42 @@ IDAM.renderQuiz('quizStep3', [
   { q: "Which table stores the central identity record in 1IM?",
     options: ["ADSAccount","UNSAccountB","Person","BaseTree"],
     answer: 2,
-    explanation: "Person is the master identity object. Every employee, contractor, or service account owner is a Person record — all accounts link back via UID_Person." },
-  { q: "Which column on Person stores the primary login/username?",
-    options: ["FirstName","UID_Person","CentralAccount","SAMAccountName"],
-    answer: 2,
-    explanation: "CentralAccount is the canonical username on Person — used as the seed for account provisioning rules across target systems." },
-  { q: "What does UID_PersonHead on the Person table represent?",
-    options: ["The person's own primary key","The person's direct manager","A link to the IT Shop shelf","The person's AD account"],
+    explanation: "Person is the master identity object. All accounts link back via UID_Person." },
+  { q: "What does the ObjectType column in BaseTree indicate?",
+    options: ["Whether the role is active","The subtype of the node: OrgRole, ITShopOrg, ESet, Department, etc.","The risk score of the role","The number of members"],
     answer: 1,
-    explanation: "UID_PersonHead is a self-referential FK pointing to the manager's Person record — used in approval workflows and org chart visualisations." },
+    explanation: "BaseTree is a polymorphic table. ObjectType discriminates between Business Roles (OrgRole), IT Shop nodes (ITShopOrg), System Roles (ESet), and org nodes (Department, ProfitCenter)." },
+  { q: "Which junction table stores Person-to-BusinessRole assignments?",
+    options: ["PersonInOrg","PersonInBaseTree","PersonWantsOrg","AccProduct"],
+    answer: 1,
+    explanation: "PersonInBaseTree is the junction table between Person and BaseTree. It records who has which role, whether the assignment is in effect (XIsInEffect), and optional date ranges." },
   { q: "Which date columns on Person trigger JML processes?",
     options: ["CreatedDate and ModifiedDate","StartDate and EndDate","EntryDate and ExitDate","ActivationDate and ExpiryDate"],
     answer: 2,
     explanation: "EntryDate triggers the Joiner process when it equals today; ExitDate triggers the Leaver process and account disablement." },
-  { q: "Where are Business Roles, Application Roles, and IT Shop nodes all stored?",
-    options: ["Person","AccProduct","BaseTree","UNSAccountB"],
-    answer: 2,
-    explanation: "BaseTree is the polymorphic role table. The ObjectType column distinguishes the subtype (OrgRole, ITShopOrg, etc.)." },
   { q: "Which table stores IT Shop access requests?",
     options: ["AccProduct","BaseTree","PersonWantsOrg","AttestationCase"],
     answer: 2,
-    explanation: "PersonWantsOrg (PWO) holds each IT Shop request record including the requester, requested role, and approval state." },
-  { q: "Which column in the Person table is used as a foreign key reference by all linked account tables?",
-    options: ["CentralAccount","PersonID","UID_Person","PersonGUID"],
-    answer: 2,
-    explanation: "UID_Person is the GUID primary key of the Person table and is used as a FK in every account table (ADSAccount, AADUser, SAPUser, UNSAccountB, etc.) to link accounts to their identity." }
+    explanation: "PersonWantsOrg (PWO) holds each IT Shop request record. The OrderState column tracks progress from Requested (0) through to Assigned (2) or Denied (3)." },
+  { q: "What is an orphaned account in 1IM?",
+    options: ["An account with a weak password","An account where UID_Person is NULL — no identity owner in 1IM","An account in a disabled state","An account created directly in the target system"],
+    answer: 1,
+    explanation: "An orphaned account has no UID_Person FK value. It exists in the target system but has no corresponding identity in 1IM. Attestation campaigns identify these for clean-up." },
+  { q: "What SQL collation table describes all columns in the 1IM schema?",
+    options: ["SysColumns","DialogColumn","SchemaRegistry","QBMSchemaColumn"],
+    answer: 1,
+    explanation: "DialogColumn stores metadata about every column in the 1IM schema including custom columns. DialogTable stores metadata about every table." },
+  { q: "Where are custom columns added to 1IM tables created?",
+    options: ["Directly in SQL Server Management Studio","Via the Designer tool under One Identity Manager schema → Table definitions","In the Manager fat client under Schema","Via the Web Portal admin UI"],
+    answer: 1,
+    explanation: "Custom columns are added in Designer under One Identity Manager schema → Table definitions. Designer compiles the custom layer separately, ensuring custom changes survive product upgrades." },
+  { q: "What does the XObjectKey virtual column contain?",
+    options: ["The SHA-256 hash of the row","An XML string uniquely identifying any object across all tables","The object's display name","The GUID of the last user to modify the record"],
+    answer: 1,
+    explanation: "XObjectKey is an XML string in the format <Key><T N='TableName'/><P N='PK_Column'>{GUID}</P></Key> that uniquely identifies any object across all 1IM tables. Used in process chains, APIs, and audit logs." }
 ]);
 document.getElementById('nextBtn3').addEventListener('click', function(e){
-  e.preventDefault(); IDAM.saveProgress('step3',100);
+  e.preventDefault(); IDAM.saveProgress('step3', 100);
   IDAM.startBreak('breakTimer3', function(){ window.location.href='step4.html'; });
 });
 </script>

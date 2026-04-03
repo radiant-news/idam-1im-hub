@@ -145,6 +145,124 @@
     </div>
   </div>
 
+  <!-- 6. Additional SQL Queries -->
+  <div class="cs-section">
+    <h2>6 — Additional Diagnostic SQL Queries</h2>
+    <div class="code-block"><span class="cmt">-- PWO / IT Shop status: show request, requester, and product with approval state</span>
+<span class="kw">SELECT</span> p.CentralAccount, a.DisplayName, pwo.OrderState
+<span class="kw">FROM</span> PersonWantsOrg pwo
+<span class="kw">JOIN</span> Person p <span class="kw">ON</span> pwo.UID_Person = p.UID_Person
+<span class="kw">JOIN</span> AccProduct a <span class="kw">ON</span> pwo.UID_AccProduct = a.UID_AccProduct
+<span class="kw">WHERE</span> pwo.OrderState <span class="kw">IN</span> (0, 1)  <span class="cmt">-- 0=Pending, 1=Approved/Provisioning</span>
+<span class="kw">ORDER BY</span> pwo.OrderState, p.CentralAccount;
+
+<span class="cmt">-- Attestation campaign status: open cases by policy</span>
+<span class="kw">SELECT</span> ac.UID_Policy, COUNT(*) <span class="kw">AS</span> OpenCases,
+       SUM(<span class="kw">CASE WHEN</span> ac.IsApproved=1 <span class="kw">THEN</span> 1 <span class="kw">ELSE</span> 0 <span class="kw">END</span>) <span class="kw">AS</span> Approved,
+       SUM(<span class="kw">CASE WHEN</span> ac.IsDenied=1 <span class="kw">THEN</span> 1 <span class="kw">ELSE</span> 0 <span class="kw">END</span>) <span class="kw">AS</span> Denied
+<span class="kw">FROM</span> AttestationCase ac
+<span class="kw">GROUP BY</span> ac.UID_Policy
+<span class="kw">ORDER BY</span> OpenCases <span class="kw">DESC</span>;
+
+<span class="cmt">-- Role membership: list all persons assigned to a specific Business Role</span>
+<span class="kw">SELECT</span> p.CentralAccount, p.FirstName, p.LastName, bt.Ident_Org <span class="kw">AS</span> RoleName
+<span class="kw">FROM</span> PersonInBaseTree pbt
+<span class="kw">JOIN</span> Person p <span class="kw">ON</span> pbt.UID_Person = p.UID_Person
+<span class="kw">JOIN</span> BaseTree bt <span class="kw">ON</span> pbt.UID_Org = bt.UID_Org
+<span class="kw">WHERE</span> bt.Ident_Org = <span class="str">'&lt;RoleName&gt;'</span>
+<span class="kw">ORDER BY</span> p.LastName;
+
+<span class="cmt">-- Orphaned accounts: AD accounts with no linked Person</span>
+<span class="kw">SELECT</span> SAMAccountName, DistinguishedName, IsDisabled
+<span class="kw">FROM</span> ADSAccount
+<span class="kw">WHERE</span> UID_Person <span class="kw">IS NULL</span>
+<span class="kw">ORDER BY</span> SAMAccountName;</div>
+  </div>
+
+  <!-- 7. VB.Net Patterns -->
+  <div class="cs-section">
+    <h2>7 — VB.Net Scripting Patterns</h2>
+    <div class="code-block"><span class="cmt">' Try/Catch error handling pattern</span>
+<span class="kw">Try</span>
+    <span class="kw">Dim</span> obj = Session.Source().GetObject(<span class="str">"Person"</span>, Value(<span class="str">"UID_Person"</span>))
+    obj.PutValue(<span class="str">"IsInActive"</span>, True)
+    Session.Source().SaveObject(obj)
+<span class="kw">Catch</span> ex <span class="kw">As</span> Exception
+    Conn.LogInfo(<span class="str">"ERROR in process step: "</span> &amp; ex.Message)
+    <span class="kw">Throw</span>  <span class="cmt">' re-throw so DBQueue entry stays in failed state</span>
+<span class="kw">End Try</span>
+
+<span class="cmt">' Collection iteration with GetCollection()</span>
+<span class="kw">Dim</span> col = Session.Source().GetCollection(<span class="str">"ADSAccount"</span>, <span class="str">"UID_Person='"</span> &amp; Value(<span class="str">"UID_Person"</span>) &amp; <span class="str">"'"</span>)
+<span class="kw">For Each</span> acct <span class="kw">In</span> col
+    Conn.LogInfo(<span class="str">"Found account: "</span> &amp; acct.GetValue(<span class="str">"SAMAccountName"</span>).ToString())
+    acct.PutValue(<span class="str">"IsDisabled"</span>, True)
+    Session.Source().SaveObject(acct)
+<span class="kw">Next</span>
+
+<span class="cmt">' Calling a sub-process with TriggerProcess()</span>
+<span class="kw">Dim</span> param <span class="kw">As New</span> System.Collections.Hashtable()
+param(<span class="str">"UID_Person"</span>) = Value(<span class="str">"UID_Person"</span>)
+param(<span class="str">"Reason"</span>) = <span class="str">"Triggered by Leaver process"</span>
+Conn.TriggerProcess(<span class="str">"CBA_Process_NotifyManager"</span>, param)</div>
+  </div>
+
+  <!-- 8. Designer Keyboard Shortcuts -->
+  <div class="cs-section">
+    <h2>8 — Designer Keyboard Shortcuts</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><code>Ctrl + S</code></td><td>Save current object / configuration</td></tr>
+        <tr><td><code>F5</code></td><td>Run / Compile the current module</td></tr>
+        <tr><td><code>Ctrl + Z</code></td><td>Undo last change</td></tr>
+        <tr><td><code>Ctrl + Shift + F</code></td><td>Search across all Designer objects</td></tr>
+        <tr><td><code>F12</code></td><td>Go to definition (navigate to referenced object)</td></tr>
+        <tr><td><code>Ctrl + D</code></td><td>Deploy compiled configuration to the database</td></tr>
+        <tr><td><code>Ctrl + F</code></td><td>Find within current editor pane</td></tr>
+        <tr><td><code>F9</code></td><td>Set / toggle breakpoint in script editor</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- 9. Troubleshooting Decision Tree -->
+  <div class="cs-section">
+    <h2>9 — Troubleshooting Decision Tree</h2>
+    <div class="code-block" style="font-family:Consolas,monospace;font-size:.82rem;line-height:1.8">
+START: Issue reported (account not provisioned / request stuck / sync failure)
+  │
+  ▼
+Is DBQueue clearing? (SELECT COUNT(*) FROM JobQueueInfo WHERE State IN (0,1))
+  │
+  ├─ NO  ──► Is the Job Server service running? (services.msc)
+  │              │
+  │              ├─ NO  ──► Start "One Identity Manager Job Service" → recheck queue
+  │              │
+  │              └─ YES ──► Check Job Server log for ERRORS
+  │                             │
+  │                             └─ Found errors? ──► Fix connectivity / script errors → retry
+  │
+  └─ YES ──► Are there State=2 (failed) entries?
+                 │
+                 ├─ YES ──► Read ErrorMessage column → fix root cause → reset State to 0
+                 │
+                 └─ NO  ──► Is this a provisioning issue?
+                                │
+                                ├─ YES ──► Check Account Definition assigned to Person's OU
+                                │          Check EntryDate is not in the future
+                                │          Check connector sync project is enabled
+                                │
+                                └─ NO  ──► Is this an IT Shop / approval issue?
+                                               │
+                                               ├─ YES ──► Check PWO.OrderState in PersonWantsOrg
+                                               │          Check approver has UID_PersonHead set
+                                               │          Check approval policy is configured
+                                               │
+                                               └─ NO  ──► Check sync log in Manager
+                                                          Synchronisation History for target system
+    </div>
+  </div>
+
   <div style="text-align:center;margin-top:32px" class="no-print">
     <a href="faq.html" class="btn btn-outline" style="margin-right:12px">← FAQ</a>
     <a href="mock-exam.html" class="btn btn-primary">Mock Exam →</a>

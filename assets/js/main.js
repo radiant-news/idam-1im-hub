@@ -45,26 +45,34 @@ IDAM.startBreak = function (elementId, onComplete) {
     <div class="progress-bar-wrap" style="max-width:320px;margin:12px auto">
       <div class="progress-bar" id="${elementId}_pb" style="width:100%"></div>
     </div>
-    <p>Step your away, stretch, and come back refreshed.</p>
+    <p>Step away, stretch, and come back refreshed.</p>
+    <button id="${elementId}_skip" style="margin-top:8px;padding:4px 14px;background:transparent;
+      border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:.85rem;">
+      Skip break →
+    </button>
   `;
   el.classList.add('active');
 
-  const cdEl = document.getElementById(`${elementId}_cd`);
-  const pbEl = document.getElementById(`${elementId}_pb`);
+  const cdEl   = document.getElementById(`${elementId}_cd`);
+  const pbEl   = document.getElementById(`${elementId}_pb`);
+  const skipEl = document.getElementById(`${elementId}_skip`);
+
+  function finish() {
+    clearInterval(tick);
+    el.innerHTML = '<h3>✅ Break over — let\'s continue!</h3>';
+    setTimeout(() => {
+      el.classList.remove('active');
+      if (typeof onComplete === 'function') onComplete();
+    }, 1000);
+  }
+
+  if (skipEl) skipEl.addEventListener('click', finish);
 
   const tick = setInterval(() => {
     remaining--;
     if (cdEl) cdEl.textContent = fmt(remaining);
     if (pbEl)  pbEl.style.width = Math.round((remaining / totalSeconds) * 100) + '%';
-
-    if (remaining <= 0) {
-      clearInterval(tick);
-      el.innerHTML = '<h3>✅ Break over — let\'s continue!</h3>';
-      setTimeout(() => {
-        el.classList.remove('active');
-        if (typeof onComplete === 'function') onComplete();
-      }, 1500);
-    }
+    if (remaining <= 0) finish();
   }, 1000);
 
   function fmt(s) {
@@ -324,8 +332,34 @@ document.querySelectorAll('.code-block').forEach(block => {
   /* Search button in navbar (added below) */
   window._openSearch = open;
 
-  /* Live search */
+  /* Live search with keyboard navigation */
+  let selectedIndex = -1;
+
+  function getItems() { return results.querySelectorAll('.search-result-item'); }
+
+  function highlight(idx) {
+    const items = getItems();
+    items.forEach((el, i) => el.classList.toggle('search-result-selected', i === idx));
+    if (items[idx]) items[idx].scrollIntoView({ block: 'nearest' });
+  }
+
+  input.addEventListener('keydown', e => {
+    const items = getItems();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+      highlight(selectedIndex);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      selectedIndex = Math.max(selectedIndex - 1, 0);
+      highlight(selectedIndex);
+    } else if (e.key === 'Enter' && items[selectedIndex]) {
+      items[selectedIndex].click();
+    }
+  });
+
   input.addEventListener('input', () => {
+    selectedIndex = -1;
     const q = input.value.trim().toLowerCase();
     if (!q) { results.innerHTML = ''; return; }
     const hits = pages.filter(p =>
@@ -335,16 +369,51 @@ document.querySelectorAll('.code-block').forEach(block => {
       results.innerHTML = '<div class="search-result-item"><strong>No results found.</strong></div>';
       return;
     }
-    const base = location.pathname.split('/').slice(0, -2).join('/');
-    results.innerHTML = hits.slice(0, 8).map(p => `
-      <div class="search-result-item" onclick="location.href='${p.url}'">
-        <strong>${p.title}</strong>
+    results.innerHTML = hits.slice(0, 8).map(p => {
+      // Highlight matched term in title
+      const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+      const titleHL = p.title.replace(re, '<mark style="background:var(--brand-accent,#ffe066);border-radius:2px">$1</mark>');
+      return `<div class="search-result-item" onclick="location.href='${p.url}'" tabindex="0">
+        <strong>${titleHL}</strong>
         <span>${p.url}</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   });
 })();
 
-/* Add Search button to navbar */
+/* ---- Mobile hamburger menu ---- */
+(function () {
+  document.addEventListener('DOMContentLoaded', () => {
+    const nav = document.querySelector('.navbar .container');
+    if (!nav) return;
+    const links = nav.querySelector('.navbar-links');
+    if (!links) return;
+
+    const burger = document.createElement('button');
+    burger.className = 'navbar-burger';
+    burger.setAttribute('aria-label', 'Toggle navigation menu');
+    burger.setAttribute('aria-expanded', 'false');
+    burger.innerHTML = '<span></span><span></span><span></span>';
+    nav.insertBefore(burger, links);
+
+    burger.addEventListener('click', () => {
+      const open = links.classList.toggle('nav-open');
+      burger.classList.toggle('is-active', open);
+      burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    // Close menu when a link is clicked
+    links.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', () => {
+        links.classList.remove('nav-open');
+        burger.classList.remove('is-active');
+        burger.setAttribute('aria-expanded', 'false');
+      });
+    });
+  });
+})();
+
+/* ---- Add Search button to navbar ---- */
 (function () {
   document.addEventListener('DOMContentLoaded', () => {
     const links = document.querySelector('.navbar-links');
